@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:anyam_core/anyam_core.dart';
+import 'package:anyam_design_system/anyam_design_system.dart';
 import 'workspace.dart';
 import 'block_view.dart';
 
@@ -21,16 +22,25 @@ class BlockList extends ConsumerWidget {
       ]);
 
   Widget _gap(WidgetRef ref, int i) => DragTarget<Block>(
-        onWillAcceptWithDetails: (d) =>
-            ref.read(workspace).isStatement(d.data),
-        onAcceptWithDetails: (d) => ref
+        onWillAcceptWithDetails: (details) =>
+            ref.read(workspace).isStatement(details.data),
+        onAcceptWithDetails: (details) => ref
             .read(workspace)
-            .drop(d.data, parent: parent, slot: slot, index: i),
-        builder: (_, over, __) => Container(
+            .drop(details.data, parent: parent, slot: slot, index: i),
+        builder: (_, candidates, __) => AnimatedContainer(
           key: ValueKey('gap-$parent-$slot-$i'),
-          width: 160,
-          height: over.isNotEmpty ? 32 : (i == blocks.length ? 24 : 7),
-          color: over.isNotEmpty ? const Color(0x66FFC53D) : null,
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOut,
+          width: BlockGeometry.minimumBlockWidth,
+          height: candidates.isNotEmpty
+              ? BlockGeometry.activeDropGapHeight
+              : BlockGeometry.dropGapHeight,
+          decoration: BoxDecoration(
+            color: candidates.isNotEmpty
+                ? BlockInteraction.dropTargetFill
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(4),
+          ),
         ),
       );
 }
