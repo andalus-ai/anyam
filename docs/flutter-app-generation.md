@@ -36,7 +36,8 @@ final files = renderer.render('flutter/basic', {
   'className': 'InventoryMobile',
   'displayName': '"Inventory Mobile"',
   'displayNameText': 'Inventory Mobile',
-  'description': '"A mobile inventory application."',
+  'description': 'A mobile inventory application.',
+  'descriptionYaml': '"A mobile inventory application."',
 });
 ```
 
