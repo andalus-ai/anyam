@@ -116,30 +116,9 @@ class Workspace extends ChangeNotifier implements Turtle {
     _commit(parent == null ? place(blocks) : walk(blocks));
   }
 
-  /// Whether [block] can be connected to [key] on [parent].
-  bool canPlug(Block block, String parent, String key) {
-    if (block.type == stackType || contains(block, parent)) return false;
-    final target = _find(blocks, parent);
-    if (target == null) return false;
-    final input = registry[target.type].inputConnector(key);
-    if (input == null) return false;
-    return ConnectorRules.canConnect(
-        registry[block.type].outputConnector, input);
-  }
-
-  Block? _find(List<Block> source, String id) {
-    for (final block in source) {
-      if (block.id == id) return block;
-      final nested = _find(block.inputs.values.toList(), id) ??
-          _find(block.slots.values.expand((items) => items).toList(), id);
-      if (nested != null) return nested;
-    }
-    return null;
-  }
-
-  /// Put a compatible value block into an input of [parent].
+  /// Put a value block into an input of [parent].
   void plug(Block block, String parent, String key) {
-    if (!canPlug(block, parent, key)) return;
+    if (contains(block, parent)) return;
     final rest = _map(blocks, (b) => b.id == block.id ? null : b);
     _commit(_map(
         rest,

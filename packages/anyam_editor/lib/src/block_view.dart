@@ -74,7 +74,11 @@ class BlockView extends ConsumerWidget {
     if (connector == null) return field;
     final plugged = block.inputs[name];
     return Socket(
-      accepts: (candidate) => ws.canPlug(candidate, block.id, name),
+      accepts: (candidate) {
+        if (candidate.type == stackType) return false;
+        final output = ws.registry[candidate.type].outputConnector;
+        return ConnectorRules.canConnect(output, connector);
+      },
       onDrop: (b) => ws.plug(b, block.id, name),
       child: plugged != null
           ? BlockView(plugged, key: ValueKey(plugged.id))

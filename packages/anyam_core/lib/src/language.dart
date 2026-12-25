@@ -69,7 +69,7 @@ class Scope {
 
   String name(String raw) {
     final n = raw.trim();
-    if (!RegExp(r'^[A-Za-z_]\w*).hasMatch(n)) {
+    if (!RegExp(r'^[A-Za-z_]\w*$'.hasMatch(n)) {
       throw CompileError('"$raw" is not a variable name. Start with a letter.');
     }
     return n;
