@@ -1,13 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'block_layout.dart';
 
-/// The visual family of a block silhouette. This is presentation metadata;
-/// it does not determine compiler behavior or connector compatibility.
 enum BlockShapeKind { statement, statementContainer, reporter, boolean }
 
 typedef BlockShapeBuilder = Path Function(Size size);
 
-/// Immutable description of one registered block silhouette.
 class BlockShape {
   const BlockShape({
     required this.id,
@@ -20,11 +17,6 @@ class BlockShape {
   final BlockShapeBuilder buildPath;
 }
 
-/// Registry for presentation-only block geometry.
-///
-/// Shape IDs are stable and intentionally match the SVG files under
-/// assets/blocks/shapes. Register extension shapes here at app composition
-/// time; the core language does not depend on this registry.
 class ShapeRegistry {
   ShapeRegistry([Iterable<BlockShape> initial = const []]) {
     for (final shape in initial) {
@@ -105,7 +97,6 @@ Path _outline(Size size, {required bool cavity}) {
     ..close();
 }
 
-/// Default shape definitions shared by the built-in blocks.
 final shapeRegistry = ShapeRegistry([
   BlockShape(id: 'stack', kind: BlockShapeKind.statement,
       buildPath: _statement),
@@ -117,20 +108,24 @@ final shapeRegistry = ShapeRegistry([
       buildPath: _boolean),
 ]);
 
-/// Backwards-compatible path map for existing editor integrations.
 final shapes = <String, Path Function(Size)>{
   for (final shape in shapeRegistry.all) shape.id: shape.buildPath,
 };
 
 class BlockPainter extends CustomPainter {
   BlockPainter(this.shape, this.color, this.active);
+
   final String shape;
   final int color;
   final bool active;
 
+  Path pathFor(Size size) => shapeRegistry[shape].buildPath(size);
+
+  bool hitTest(Offset position, Size size) => pathFor(size).contains(position);
+
   @override
   void paint(Canvas canvas, Size size) {
-    final path = shapeRegistry[shape].buildPath(size);
+    final path = pathFor(size);
     canvas.drawPath(path, Paint()..color = Color(color));
     if (active) {
       canvas.drawPath(

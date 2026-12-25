@@ -14,16 +14,19 @@ class Socket extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => DragTarget<Block>(
-        onWillAcceptWithDetails: (d) => accepts(d.data),
-        onAcceptWithDetails: (d) => onDrop(d.data),
-        builder: (_, over, __) => Container(
-          margin: const EdgeInsets.only(right: 6),
-          foregroundDecoration: over.isEmpty
-              ? null
-              : BoxDecoration(
-                  border: Border.all(color: snap, width: 3)),
-          child: child,
-        ),
-      );
+  Widget build(BuildContext context) {
+    const metrics = BlockLayoutMetrics.standard;
+    return DragTarget<Block>(
+      onWillAcceptWithDetails: (d) => accepts(d.data),
+      onAcceptWithDetails: (d) => onDrop(d.data),
+      builder: (_, over, __) => Container(
+        margin: EdgeInsets.only(right: metrics.socketGap),
+        padding: EdgeInsets.all(metrics.socketHitSlop),
+        foregroundDecoration: over.isEmpty
+            ? null
+            : BoxDecoration(border: Border.all(color: snap, width: 3)),
+        child: child,
+      ),
+    );
+  }
 }
