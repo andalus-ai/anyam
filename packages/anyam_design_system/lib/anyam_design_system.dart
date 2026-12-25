@@ -3,3 +3,4 @@ export 'src/shapes.dart';
 export 'src/block_surface.dart';
 export 'src/block_input.dart';
 export 'src/weave.dart';
+export 'src/block_assets.dart';
