@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'block_layout.dart';
 
 /// The visual family of a block silhouette. This is presentation metadata;
 /// it does not determine compiler behavior or connector compatibility.
@@ -71,34 +72,35 @@ Path _statement(Size size) => _outline(size, cavity: false);
 Path _container(Size size) => _outline(size, cavity: true);
 
 Path _outline(Size size, {required bool cavity}) {
+  const m = BlockLayoutMetrics.standard;
   final width = size.width;
   final height = size.height;
   final path = Path()
     ..moveTo(0, 0)
-    ..lineTo(16, 0)
-    ..lineTo(20, 5)
-    ..lineTo(34, 5)
-    ..lineTo(38, 0)
+    ..lineTo(m.topNotchStart, 0)
+    ..lineTo(m.topNotchOuter, m.notchDepth)
+    ..lineTo(m.topNotchInner, m.notchDepth)
+    ..lineTo(m.topNotchEnd, 0)
     ..lineTo(width, 0);
 
   if (cavity) {
     path
-      ..lineTo(width, 48)
-      ..lineTo(58, 48)
-      ..lineTo(54, 53)
-      ..lineTo(40, 53)
-      ..lineTo(36, 48)
-      ..lineTo(20, 48)
-      ..lineTo(20, height - 16)
-      ..lineTo(width, height - 16);
+      ..lineTo(width, m.headerHeight)
+      ..lineTo(m.cavityNotchStart, m.headerHeight)
+      ..lineTo(m.cavityNotchOuter, m.headerHeight + m.notchDepth)
+      ..lineTo(m.cavityNotchInner, m.headerHeight + m.notchDepth)
+      ..lineTo(m.cavityNotchEnd, m.headerHeight)
+      ..lineTo(m.cavityContentInset - 2, m.headerHeight)
+      ..lineTo(m.cavityContentInset - 2, height - m.cavityBottomSpacing)
+      ..lineTo(width, height - m.cavityBottomSpacing);
   }
 
   return path
     ..lineTo(width, height)
-    ..lineTo(38, height)
-    ..lineTo(34, height + 5)
-    ..lineTo(20, height + 5)
-    ..lineTo(16, height)
+    ..lineTo(m.topNotchEnd, height)
+    ..lineTo(m.topNotchInner, height + m.notchDepth)
+    ..lineTo(m.topNotchOuter, height + m.notchDepth)
+    ..lineTo(m.topNotchStart, height)
     ..lineTo(0, height)
     ..close();
 }
