@@ -65,6 +65,8 @@ class BlockInteraction {
   static const selected = snap;
   static const dropTarget = snap;
   static const dropTargetFill = Color(0x66FFC53D);
+  static const invalidDrop = Color(0xFFE05A5A);
+  static const invalidDropFill = Color(0x33E05A5A);
   static const disabledOpacity = 0.4;
   static const hoverOpacity = 0.10;
 }
