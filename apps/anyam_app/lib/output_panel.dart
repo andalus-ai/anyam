@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:anyam_lessons/anyam_lessons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:anyam_core/anyam_core.dart';
 import 'package:anyam_codegen/anyam_codegen.dart';
@@ -21,6 +22,17 @@ class OutputPanel extends ConsumerWidget {
           child: CustomPaint(painter: Stage(ws), child: const SizedBox.expand())),
       if (ws.error != null) Text(ws.error!),
       if (ws.said.isNotEmpty) Text('Said: ${ws.said.last}'),
+      DropdownButton<Challenge?>(
+        value: ws.challenge,
+        items: [
+          const DropdownMenuItem(value: null, child: Text('Free drawing')),
+          for (final c in challenges)
+            DropdownMenuItem(value: c, child: Text(c.title)),
+        ],
+        onChanged: ws.choose,
+      ),
+      if (ws.challenge != null)
+        Text(ws.solved ? 'Solved!' : ws.challenge!.hint),
       SegmentedButton<String>(
         segments: [
           for (final l in [...targets.keys, 'IR'])

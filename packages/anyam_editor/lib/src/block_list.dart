@@ -22,7 +22,7 @@ class BlockList extends ConsumerWidget {
 
   Widget _gap(WidgetRef ref, int i) => DragTarget<Block>(
         onWillAcceptWithDetails: (d) =>
-            ref.read(workspace).registry[d.data.type].kind == 'statement',
+            ref.read(workspace).isStatement(d.data),
         onAcceptWithDetails: (d) => ref
             .read(workspace)
             .drop(d.data, parent: parent, slot: slot, index: i),

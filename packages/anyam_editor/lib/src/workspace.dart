@@ -4,9 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:anyam_core/anyam_core.dart';
+import 'package:anyam_lessons/anyam_lessons.dart';
 
 final workspace = ChangeNotifierProvider<Workspace>(
     (_) => throw UnimplementedError('Override with a Workspace'));
+
+const stackType = '_stack'; // a loose stack on the canvas
 
 class Workspace extends ChangeNotifier implements Turtle {
   Workspace(this.registry);
@@ -50,7 +53,9 @@ class Workspace extends ChangeNotifier implements Turtle {
     _redo.clear();
     blocks = [
       ...next.where((b) => b.at == null),
-      ...next.where((b) => b.at != null)
+      ...next.where((b) =>
+          b.at != null &&
+          !(b.type == stackType && b.slots['body']!.isEmpty))
     ];
     notifyListeners();
   }
@@ -73,13 +78,16 @@ class Workspace extends ChangeNotifier implements Turtle {
   /// Insert or move [block]. A null [parent] means the top level.
   void drop(Block block,
       {String? parent, String slot = 'body', required int index}) {
-    if (registry[block.type].kind != 'statement') return;
+    if (!isStatement(block)) return;
+    final moving = block.type == stackType ? block.slots['body']! : [block];
     if (parent != null && contains(block, parent)) return;
     List<Block> place(List<Block> list) {
       final old = list.indexWhere((b) => b.id == block.id);
       final out = _map(list, (b) => b.id == block.id ? null : b);
       final at = old >= 0 && old < index ? index - 1 : index;
-      return out..insert(min(at, out.length), block.place(null));
+      return out
+        ..insertAll(
+            min(at, out.length), [for (final m in moving) m.place(null)]);
     }
 
     List<Block> walk(List<Block> list) => [
@@ -106,11 +114,33 @@ class Workspace extends ChangeNotifier implements Turtle {
             : b));
   }
 
-  /// Leave a block loose on the canvas. Loose blocks do not run.
-  void float(Block block, double x, double y) => _commit([
-        ..._map(blocks, (b) => b.id == block.id ? null : b),
-        block.place((x, y)),
-      ]);
+  bool isStatement(Block b) =>
+      b.type == stackType || registry[b.type].kind == 'statement';
+
+  /// Leave a block loose on the canvas. Loose stacks do not run.
+  void float(Block block, double x, double y) {
+    final loose = block.type != stackType && isStatement(block)
+        ? Block('b${_id++}', stackType, const {}, {
+            'body': [block.place(null)]
+          })
+        : block;
+    _commit([
+      ..._map(blocks, (b) => b.id == block.id ? null : b),
+      loose.place((x, y)),
+    ]);
+  }
+
+  Challenge? challenge;
+  bool solved = false;
+  void choose(Challenge? next) {
+    challenge = next;
+    solved = false;
+    notifyListeners();
+  }
+
+  (double, double)? _point(dynamic at) => at == null
+      ? null
+      : ((at[0] as num).toDouble(), (at[1] as num).toDouble());
 
   void edit(String id, String key, String value) => _commit(
       _map(
@@ -124,6 +154,11 @@ class Workspace extends ChangeNotifier implements Turtle {
       {'version': 1, 'blocks': [for (final b in blocks) b.toJson()]});
 
   Block _decode(dynamic j) {
+    if (j['type'] == stackType) {
+      return Block('b${_id++}', stackType, const {}, {
+        'body': [for (final c in j['slots']['body'] as List) _decode(c)]
+      }).place(_point(j['at']));
+    }
     final b = create(j['type'] as String);
     return b.copyWith(values: {
       ...b.values,
@@ -134,9 +169,7 @@ class Workspace extends ChangeNotifier implements Turtle {
     }, slots: {
       for (final s in b.slots.keys)
         s: [for (final c in j['slots'][s] as List) _decode(c)]
-    }).place(j['at'] == null
-        ? null
-        : ((j['at'][0] as num).toDouble(), (j['at'][1] as num).toDouble()));
+    }).place(_point(j['at']));
   }
 
   void open(String raw) {
@@ -167,11 +200,13 @@ class Workspace extends ChangeNotifier implements Turtle {
   void move(num d) {
     final a = heading * pi / 180;
     final next = pos + Offset(cos(a), sin(a)) * d.toDouble();
-    lines.add((pos, next));
+    if (state['pen'] != false) lines.add((pos, next));
     pos = next;
   }
 
   final said = <String>[];
+  @override
+  final state = <String, Object>{};
   @override
   void say(String text) => said.add(text);
 
@@ -184,18 +219,24 @@ class Workspace extends ChangeNotifier implements Turtle {
     error = null;
     lines.clear();
     said.clear();
+    state.clear();
+    solved = false;
     pos = Offset.zero;
     heading = 0;
     _stop = false;
     try {
       final program = registry.compile(blocks);
       running = true;
-      await Interpreter(this, (id) async {
+      final done = await Interpreter(this, (id) async {
         active = id;
         notifyListeners();
         await Future.delayed(const Duration(milliseconds: 120));
         return !_stop;
       }, registry.ops).run(program.body);
+      final drawn = [
+        for (final (a, b) in lines) ((a.dx, a.dy), (b.dx, b.dy))
+      ];
+      solved = done && (challenge?.matches(drawn) ?? false);
     } on CompileError catch (e) {
       error = e.message;
     }

@@ -6,6 +6,7 @@ import 'package:anyam_design_system/anyam_design_system.dart';
 import 'workspace.dart';
 import 'block_list.dart';
 import 'block_view.dart';
+import 'loose_stack.dart';
 
 /// Free canvas: drop anywhere, or onto a gap to snap into the script.
 class EditorPanel extends ConsumerWidget {
@@ -49,7 +50,9 @@ class EditorPanel extends ConsumerWidget {
                           key: ValueKey(b.id),
                           left: x,
                           top: y,
-                          child: BlockView(b)),
+                          child: b.type == stackType
+                              ? LooseStack(b)
+                              : BlockView(b)),
                 ]),
               ),
             ),

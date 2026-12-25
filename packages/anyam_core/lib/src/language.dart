@@ -5,6 +5,7 @@ abstract interface class Turtle {
   void move(num steps);
   void turn(num degrees);
   void say(String text);
+  Map<String, Object> get state; // e.g. pen, for extensions
 }
 
 /// What a new instruction does, live and in each exported language.

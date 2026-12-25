@@ -3,6 +3,8 @@ publish_to: none
 environment:
   sdk: ^3.4.0
 dependencies:
+  anyam_lessons: {path: ../../packages/anyam_lessons}
+  anyam_extension_pen: {path: ../../extensions/anyam_extension_pen}
   flutter: {sdk: flutter}
   material_ui: ^1.0.0
   anyam_core: {path: ../../packages/anyam_core}

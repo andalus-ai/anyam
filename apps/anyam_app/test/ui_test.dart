@@ -2,6 +2,7 @@ import 'package:anyam_app/extensions.dart';
 import 'package:anyam_app/home_page.dart';
 import 'package:anyam_app/main.dart';
 import 'package:anyam_editor/anyam_editor.dart';
+import 'package:anyam_lessons/anyam_lessons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -43,5 +44,27 @@ void main() {
     await drag('turn', const Offset(500, 500));
     expect(ws.blocks.last.at, isNotNull);
     expect(ws.registry.compile(ws.blocks).body, hasLength(1));
+  });
+
+  testWidgets('challenge is solved and loose stacks snap in', (t) async {
+    final ws = await pump(t, const Size(1200, 800));
+    ws.choose(challenges.first);
+    ws.drop(ws.create('square'), index: 0);
+    ws.edit(ws.blocks.first.id, 'size', '100');
+    ws.float(ws.create('move'), 300, 300);
+    ws.drop(ws.create('turn'), parent: ws.blocks.last.id, index: 1);
+    expect(ws.blocks.last.slots['body'], hasLength(2));
+
+    final run = ws.run();
+    while (ws.running) {
+      await t.pump(const Duration(milliseconds: 150));
+    }
+    await run;
+    expect(ws.solved, isTrue);
+
+    ws.drop(ws.blocks.last, index: 0);
+    await t.pumpAndSettle();
+    expect(ws.blocks.map((b) => b.type), ['move', 'turn', 'square']);
+    expect(t.takeException(), isNull);
   });
 }

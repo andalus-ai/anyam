@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:anyam_lessons/anyam_lessons.dart';
 import 'package:anyam_design_system/anyam_design_system.dart';
 import 'package:anyam_editor/anyam_editor.dart';
 
@@ -12,6 +13,14 @@ class Stage extends CustomPainter {
     final p = Paint()
       ..color = ink
       ..strokeWidth = 3;
+    for (final (a, b) in ws.challenge?.lines ?? const <Segment>[]) {
+      c.drawLine(
+          Offset(a.$1, a.$2),
+          Offset(b.$1, b.$2),
+          Paint()
+            ..color = const Color(0x33000000)
+            ..strokeWidth = 10);
+    }
     for (final (a, b) in ws.lines) {
       c.drawLine(a, b, p);
     }

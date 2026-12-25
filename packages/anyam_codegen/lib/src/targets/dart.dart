@@ -16,6 +16,7 @@ import 'dart:math';
 
 class Turtle {
   double x = 0, y = 0, heading = 0;
+  bool penDown = true;
   void move(num d) {
     x += cos(heading * pi / 180) * d;
     y += sin(heading * pi / 180) * d;

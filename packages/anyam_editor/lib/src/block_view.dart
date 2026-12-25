@@ -74,7 +74,8 @@ class BlockView extends ConsumerWidget {
     if (kind == null) return field;
     final plugged = block.inputs[name];
     return Socket(
-      accepts: (b) => ws.registry[b.type].kind == kind,
+      accepts: (b) =>
+          b.type != stackType && ws.registry[b.type].kind == kind,
       onDrop: (b) => ws.plug(b, block.id, name),
       child: plugged != null
           ? BlockView(plugged, key: ValueKey(plugged.id))
