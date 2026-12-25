@@ -31,20 +31,28 @@ class BlockList extends ConsumerWidget {
             .read(workspace)
             .drop(details.data, parent: parent, slot: slot, index: i),
         builder: (_, candidates, rejected, ) => AnimatedContainer(
-          key: ValueKey('gap-$parent-$slot-$i'),
-          duration: const Duration(milliseconds: 120),
-          curve: Curves.easeOut,
-          width: BlockGeometry.minimumBlockWidth,
-          height: candidates.isNotEmpty || rejected.isNotEmpty
-              ? BlockGeometry.activeDropGapHeight
-              : BlockGeometry.dropGapHeight,
-          decoration: BoxDecoration(
-            color: candidates.isNotEmpty
-                ? BlockInteraction.dropTargetFill
-                : rejected.isNotEmpty
-                    ? BlockInteraction.invalidDropFill
-                    : Colors.transparent,
-            borderRadius: BorderRadius.circular(4),
+          child: SizedBox(
+            key: ValueKey('gap-$parent-$slot-$i'),
+            width: BlockGeometry.minimumBlockWidth,
+            height: BlockGeometry.snapTargetExtent,
+            child: Center(
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 100),
+                curve: Curves.easeOut,
+                width: BlockGeometry.minimumBlockWidth,
+                height: candidates.isNotEmpty || rejected.isNotEmpty
+                    ? BlockGeometry.activeSnapIndicatorHeight
+                    : BlockGeometry.snapIndicatorHeight,
+                decoration: BoxDecoration(
+                  color: candidates.isNotEmpty
+                      ? BlockInteraction.dropTargetFill
+                      : rejected.isNotEmpty
+                          ? BlockInteraction.invalidDropFill
+                          : Colors.transparent,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
           ),
         ),
       );
