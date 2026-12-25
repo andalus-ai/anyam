@@ -12,7 +12,7 @@ class OutputPanel extends ConsumerWidget {
     final ws = ref.watch(workspace);
     String code;
     try {
-      code = generate(registry.compile(ws.blocks), ws.language);
+      code = generate(ws.registry.compile(ws.blocks), ws.language);
     } on CompileError catch (e) {
       code = e.message;
     }
