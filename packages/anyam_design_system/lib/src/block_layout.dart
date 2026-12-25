@@ -1,10 +1,5 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Shared measurements for block presentation and layout.
-///
-/// These values are presentation contracts, not language or connector
-/// semantics. Keep painters, widgets, and interaction targets on the same
-/// metrics to avoid visual seams between block outlines and their content.
 class BlockLayoutMetrics {
   const BlockLayoutMetrics({
     this.headerHeight = 48,
@@ -49,8 +44,8 @@ class BlockLayoutMetrics {
 
 enum BlockHitRegion { outside, header, cavity }
 
-/// Rectangular interaction regions derived from the same metrics as layout.
-/// Coordinates are local to the block's top-left corner.
+/// Interaction regions derived from shared metrics and, optionally, the exact
+/// outline path used to paint the block. Coordinates are block-local.
 class BlockLayoutGeometry {
   const BlockLayoutGeometry({
     required this.size,
@@ -62,27 +57,35 @@ class BlockLayoutGeometry {
   final bool hasCavity;
   final BlockLayoutMetrics metrics;
 
+  Rect get bounds => Offset.zero & size;
+
   Rect get headerRect => Rect.fromLTWH(
-        0, 0, size.width,
+        0,
+        0,
+        size.width,
         size.height < metrics.headerHeight ? size.height : metrics.headerHeight,
       );
 
-  Rect get cavityRect => hasCavity
-      ? Rect.fromLTWH(
-          metrics.cavityContentInset,
-          metrics.headerHeight,
-          size.width - metrics.cavityContentInset,
-          size.height - metrics.headerHeight - metrics.cavityBottomSpacing,
-        )
-      : Rect.zero;
+  Rect get cavityRect {
+    if (!hasCavity) return Rect.zero;
+    final left = metrics.cavityContentInset.clamp(0.0, size.width);
+    final top = metrics.headerHeight.clamp(0.0, size.height);
+    final bottom =
+        (size.height - metrics.cavityBottomSpacing).clamp(top, size.height);
+    return Rect.fromLTRB(left, top, size.width < left ? left : size.width, bottom);
+  }
 
   Offset get cavityContentOrigin =>
       Offset(metrics.cavityContentInset, metrics.headerHeight);
 
-  Rect expandSocketHitRect(Rect visualRect) => visualRect.inflate(metrics.socketHitSlop);
+  Rect expandSocketHitRect(Rect visualRect) =>
+      visualRect.inflate(metrics.socketHitSlop);
 
-  BlockHitRegion hitTest(Offset position) {
-    if (!Rect.fromLTWH(0, 0, size.width, size.height).contains(position)) {
+  /// If [outline] is supplied, points in transparent corners and cut-outs are
+  /// classified as outside even when they fall inside the rectangular bounds.
+  BlockHitRegion hitTest(Offset position, {Path? outline}) {
+    if (!bounds.contains(position) ||
+        (outline != null && !outline.contains(position))) {
       return BlockHitRegion.outside;
     }
     if (hasCavity && cavityRect.contains(position)) return BlockHitRegion.cavity;
