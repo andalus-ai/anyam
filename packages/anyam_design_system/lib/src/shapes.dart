@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'tokens.dart';
 
 /// The visual family of a block silhouette. This is presentation metadata;
 /// it does not determine compiler behavior or connector compatibility.
@@ -20,10 +21,6 @@ class BlockShape {
 }
 
 /// Registry for presentation-only block geometry.
-///
-/// Shape IDs are stable and intentionally match the SVG files under
-/// assets/blocks/shapes. Register extension shapes here at app composition
-/// time; the core language does not depend on this registry.
 class ShapeRegistry {
   ShapeRegistry([Iterable<BlockShape> initial = const []]) {
     for (final shape in initial) {
@@ -54,18 +51,21 @@ class ShapeRegistry {
 Path _reporter(Size size) => Path()
   ..addRRect(RRect.fromRectAndRadius(
     Offset.zero & size,
-    Radius.circular(size.height / 2),
+    Radius.circular(size.height * BlockGeometry.reporterRadiusFactor),
   ));
 
-Path _boolean(Size size) => Path()
-  ..addPolygon([
-    Offset(0, size.height / 2),
-    const Offset(12, 0),
-    Offset(size.width - 12, 0),
-    Offset(size.width, size.height / 2),
-    Offset(size.width - 12, size.height),
-    Offset(12, size.height),
-  ], true);
+Path _boolean(Size size) {
+  const inset = BlockGeometry.booleanPointInset;
+  return Path()
+    ..addPolygon([
+      Offset(0, size.height / 2),
+      const Offset(inset, 0),
+      Offset(size.width - inset, 0),
+      Offset(size.width, size.height / 2),
+      Offset(size.width - inset, size.height),
+      Offset(inset, size.height),
+    ], true);
+}
 
 Path _statement(Size size) => _outline(size, cavity: false);
 Path _container(Size size) => _outline(size, cavity: true);
@@ -73,32 +73,34 @@ Path _container(Size size) => _outline(size, cavity: true);
 Path _outline(Size size, {required bool cavity}) {
   final width = size.width;
   final height = size.height;
+  const connector = BlockGeometry.connectorWidth;
+  const depth = BlockGeometry.connectorDepth;
   final path = Path()
     ..moveTo(0, 0)
-    ..lineTo(16, 0)
-    ..lineTo(20, 5)
-    ..lineTo(34, 5)
-    ..lineTo(38, 0)
+    ..lineTo(connector - 2, 0)
+    ..lineTo(connector + 2, depth)
+    ..lineTo(connector + 16, depth)
+    ..lineTo(connector + 20, 0)
     ..lineTo(width, 0);
 
   if (cavity) {
     path
-      ..lineTo(width, 48)
-      ..lineTo(58, 48)
-      ..lineTo(54, 53)
-      ..lineTo(40, 53)
-      ..lineTo(36, 48)
-      ..lineTo(20, 48)
-      ..lineTo(20, height - 16)
-      ..lineTo(width, height - 16);
+      ..lineTo(width, BlockGeometry.cavityHeaderHeight)
+      ..lineTo(58, BlockGeometry.cavityHeaderHeight)
+      ..lineTo(54, BlockGeometry.cavityHeaderHeight + depth)
+      ..lineTo(40, BlockGeometry.cavityHeaderHeight + depth)
+      ..lineTo(36, BlockGeometry.cavityHeaderHeight)
+      ..lineTo(connector + 2, BlockGeometry.cavityHeaderHeight)
+      ..lineTo(connector + 2, height - BlockGeometry.cavityBottomPadding)
+      ..lineTo(width, height - BlockGeometry.cavityBottomPadding);
   }
 
   return path
     ..lineTo(width, height)
-    ..lineTo(38, height)
-    ..lineTo(34, height + 5)
-    ..lineTo(20, height + 5)
-    ..lineTo(16, height)
+    ..lineTo(connector + 20, height)
+    ..lineTo(connector + 16, height + depth)
+    ..lineTo(connector + 2, height + depth)
+    ..lineTo(connector - 2, height)
     ..lineTo(0, height)
     ..close();
 }
@@ -134,9 +136,9 @@ class BlockPainter extends CustomPainter {
       canvas.drawPath(
         path,
         Paint()
-          ..color = const Color(0xFFFFC53D)
+          ..color = BlockInteraction.selected
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 4,
+          ..strokeWidth = BlockGeometry.selectionStrokeWidth,
       );
     }
   }
