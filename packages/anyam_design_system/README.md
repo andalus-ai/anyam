@@ -1,43 +1,33 @@
-# anyam_design_system
+# Anyam block design system
 
-Shared visual primitives and assets for the Anyam block editor.
+Presentation primitives for the Anyam visual programming editor.
 
-## Features
-
-- Theme tokens and block surface painting.
-- Shared block input and weave primitives.
-- A renderer-agnostic SVG asset library for block silhouettes and glyphs.
-- `BlockAssetCatalog` for stable built-in block and shape asset lookup.
-- `BlockIcon` for rendering built-in SVG glyphs with runtime color and size.
-
-## SVG assets
-
-The source assets live in `assets/blocks/`:
-
-- `shapes/`: stack, cavity, reporter, and boolean silhouettes.
-- `icons/`: glyphs for built-in Motion, Control, Looks, Math, Variables, and Pen blocks.
-- `manifest.json`: stable block IDs, shape IDs, colors, and asset paths.
-
-Use the public catalog rather than duplicating asset paths:
+## Shape registry
 
 ```dart
-BlockIcon(blockType: 'move', color: Colors.white, size: 18);
+import 'package:anyam_design_system/anyam_design_system.dart';
 
-final iconPath = BlockAssetCatalog.iconFor('move');
-final shapePath = BlockAssetCatalog.shapeFor('cavity');
+final shape = shapeRegistry['reporter'];
+final path = shape.buildPath(const Size(120, 48));
 ```
 
-Unknown block IDs return `null`, allowing extensions to supply their own presentation
-without making the design system depend on extension packages.
+The built-in registry contains four stable shape IDs:
 
-## Rendering boundary
+| ID | Kind | Intended use |
+| --- | --- | --- |
+| `stack` | `statement` | Statement blocks joined vertically |
+| `cavity` | `statementContainer` | Control blocks with nested statement bodies |
+| `reporter` | `reporter` | Value-producing blocks |
+| `boolean` | `boolean` | Boolean condition blocks |
 
-SVG glyphs are rendered with `flutter_svg`. Shape silhouettes are provided as SVG
-assets for shared tooling and preview surfaces; the editor continues to use its
-size-aware `BlockPainter` paths for live block geometry. This is intentional:
-nested statement cavities and connector notches must adapt to content size rather
-than stretching a fixed SVG viewport. The painter remains the source of truth for
-interactive geometry until a measured, path-based SVG layout model is introduced.
+Register additional shapes by creating a `BlockShape` and passing it to
+`ShapeRegistry.register`. Duplicate or empty IDs are rejected. Geometry is
+presentation-only: connector compatibility and compiler semantics remain in
+`anyam_core`.
 
-SVG assets are presentation-only. Block semantics, sockets, compilation, and
-extension registration remain owned by their respective packages.
+The legacy `shapes` map remains exported for existing integrations. New code
+should use `shapeRegistry` so it can inspect shape metadata as well as build
+paths.
+
+SVG source assets live in `assets/blocks/shapes`; block glyphs live in
+`assets/blocks/icons`. Keep asset IDs aligned with registry IDs.
