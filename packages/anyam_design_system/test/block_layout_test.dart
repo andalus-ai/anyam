@@ -65,5 +65,29 @@ void main() {
       expect(simple.cavityRect, Rect.zero);
       expect(simple.hitTest(const Offset(20, 20)), BlockHitRegion.header);
     });
+
+    test('clamps cavity geometry for undersized blocks', () {
+      const tiny = BlockLayoutGeometry(size: Size(12, 20), hasCavity: true);
+      expect(tiny.cavityRect.width, 0);
+      expect(tiny.cavityRect.height, 0);
+      expect(tiny.hitTest(const Offset(4, 4)), BlockHitRegion.header);
+    });
+
+    test('uses the painted outline to reject transparent cut-outs', () {
+      const size = Size(120, 60);
+      final painter = BlockPainter('reporter', 0xFF000000, false);
+      final path = painter.pathFor(size);
+      final hitGeometry = BlockLayoutGeometry(size: size);
+
+      expect(painter.hitTest(const Offset(60, 30), size), isTrue);
+      expect(
+        hitGeometry.hitTest(const Offset(1, 1), outline: path),
+        BlockHitRegion.outside,
+      );
+      expect(
+        hitGeometry.hitTest(const Offset(60, 30), outline: path),
+        BlockHitRegion.header,
+      );
+    });
   });
 }
