@@ -1,0 +1,98 @@
+/// Language-neutral program model. No Flutter imports.
+sealed class Expr {
+  Map<String, Object> toJson();
+}
+
+class NumLit extends Expr {
+  NumLit(this.value);
+  final num value;
+  @override
+  toJson() => {'type': 'Number', 'value': value};
+}
+
+class VarRef extends Expr {
+  VarRef(this.name);
+  final String name;
+  @override
+  toJson() => {'type': 'Variable', 'name': name};
+}
+
+class Binary extends Expr {
+  Binary(this.left, this.op, this.right);
+  final Expr left, right;
+  final String op; // +, -, *
+  @override
+  toJson() => {'op': op, 'left': left.toJson(), 'right': right.toJson()};
+}
+
+sealed class Stmt {
+  Stmt(this.blockId);
+  final String blockId; // source map back to the workspace
+  Map<String, Object> toJson();
+}
+
+class Move extends Stmt {
+  Move(super.blockId, this.steps);
+  final Expr steps;
+  @override
+  toJson() => {'type': 'Move', 'steps': steps.toJson()};
+}
+
+class Turn extends Stmt {
+  Turn(super.blockId, this.degrees);
+  final Expr degrees;
+  @override
+  toJson() => {'type': 'Turn', 'degrees': degrees.toJson()};
+}
+
+class Assign extends Stmt {
+  Assign(super.blockId, this.name, this.value, {required this.add});
+  final String name;
+  final Expr value;
+  final bool add;
+  @override
+  toJson() =>
+      {'type': add ? 'Change' : 'Set', 'name': name, 'value': value.toJson()};
+}
+
+class Repeat extends Stmt {
+  Repeat(super.blockId, this.count, this.body);
+  final Expr count;
+  final List<Stmt> body;
+  @override
+  toJson() => {
+        'type': 'Repeat',
+        'count': count.toJson(),
+        'body': [for (final s in body) s.toJson()],
+      };
+}
+
+class Program {
+  Program(this.body);
+  final List<Stmt> body;
+  Map<String, Object> toJson() => {
+        'version': 1,
+        'onStart': [for (final s in body) s.toJson()],
+      };
+}
+
+class Compare {
+  Compare(this.left, this.op, this.right);
+  final Expr left, right;
+  final String op; // <, >, ==
+  Map<String, Object> toJson() =>
+      {'op': op, 'left': left.toJson(), 'right': right.toJson()};
+}
+
+class If extends Stmt {
+  If(super.blockId, this.condition, this.then, this.orElse);
+  final Compare condition;
+  final List<Stmt> then, orElse;
+  @override
+  toJson() => {
+        'type': 'If',
+        'condition': condition.toJson(),
+        'then': [for (final s in then) s.toJson()],
+        'else': [for (final s in orElse) s.toJson()],
+      };
+}

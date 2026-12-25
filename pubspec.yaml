@@ -1,0 +1,13 @@
+name: anyam
+publish_to: none
+environment:
+  sdk: ^3.4.0
+dependencies:
+  flutter: {sdk: flutter}
+  flutter_riverpod: ^2.6.1
+  mustache_template: ^2.0.0
+  shared_preferences: ^2.3.0
+dev_dependencies:
+  flutter_test: {sdk: flutter}
+flutter:
+  uses-material-design: true
