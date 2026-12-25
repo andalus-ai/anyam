@@ -4,19 +4,9 @@ import 'package:material_ui/material_ui.dart';
 const ink = Color(0xFF1F2A44);
 const snap = Color(0xFFFFC53D);
 
-/// Semantic category colors. Keep language semantics in anyam_core; this
-/// palette is only the visual mapping used by editors and previews.
 enum BlockCategory {
-  motion,
-  looks,
-  sound,
-  events,
-  control,
-  sensing,
-  operators,
-  variables,
-  myBlocks,
-  extensions,
+  motion, looks, sound, events, control, sensing, operators, variables,
+  myBlocks, extensions,
 }
 
 class BlockPalette {
@@ -50,7 +40,6 @@ class BlockPalette {
 }
 
 /// Shared dimensions for block silhouettes, sockets, and nested statements.
-/// These values are intentionally centralized so painters and widgets agree.
 class BlockGeometry {
   const BlockGeometry._();
 
@@ -65,14 +54,17 @@ class BlockGeometry {
   static const selectionStrokeWidth = 4.0;
   static const booleanPointInset = 12.0;
   static const reporterRadiusFactor = 0.5;
+  static const minimumBlockWidth = 160.0;
+  static const dropGapHeight = 8.0;
+  static const activeDropGapHeight = 32.0;
 }
 
-/// Interaction colors and opacity shared by editor surfaces.
 class BlockInteraction {
   const BlockInteraction._();
 
   static const selected = snap;
   static const dropTarget = snap;
+  static const dropTargetFill = Color(0x66FFC53D);
   static const disabledOpacity = 0.4;
   static const hoverOpacity = 0.10;
 }
