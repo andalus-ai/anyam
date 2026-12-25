@@ -1,3 +1,4 @@
+export 'src/code_view.dart';
 export 'src/tokens.dart';
 export 'src/shapes.dart';
 export 'src/block_layout.dart';

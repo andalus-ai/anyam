@@ -12,8 +12,11 @@ class OutputPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ws = ref.watch(workspace);
     String code;
+    var lines = <String, Set<int>>{};
     try {
-      code = generate(ws.registry.compile(ws.blocks), ws.language, ws.registry.ops);
+      final out = generateMapped(ws.registry.compile(ws.blocks), ws.language, ws.registry.ops);
+      code = out.code;
+      lines = out.lines;
     } on CompileError catch (e) {
       code = e.message;
     }
@@ -51,8 +54,7 @@ class OutputPanel extends ConsumerWidget {
           color: Colors.white,
           child: SingleChildScrollView(
               padding: const EdgeInsets.all(12),
-              child: SelectableText(code,
-                  style: const TextStyle(fontFamily: 'monospace'))),
+              child: CodeView(code, highlighted: lines[ws.active] ?? const {})),
         ),
       ),
     ]);

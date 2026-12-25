@@ -14,9 +14,19 @@ final targets = <String, Target>{
 };
 
 String generate(Program program, String language,
+        [Map<String, Op> ops = const {}]) =>
+    generateMapped(program, language, ops).code;
+
+/// Generated source plus, per block id, the line numbers (from 0) it starts.
+typedef MappedCode = ({String code, Map<String, Set<int>> lines});
+
+MappedCode generateMapped(Program program, String language,
     [Map<String, Op> ops = const {}]) {
   if (language == 'IR') {
-    return const JsonEncoder.withIndent('  ').convert(program.toJson());
+    return (
+      code: const JsonEncoder.withIndent('  ').convert(program.toJson()),
+      lines: const {}
+    );
   }
   final target = targets[language]!;
   final vars = <String>{};
@@ -32,7 +42,8 @@ String generate(Program program, String language,
           '(${value(left)} $op ${value(right)})',
       };
 
-  String block(List<Stmt> body, int depth) => body.map((s) {
+  late final String Function(List<Stmt>, int) block;
+  String statement(Stmt s, int depth) {
         switch (s) {
           case Move():
             return fill('move', {'n': value(s.steps)});
@@ -68,7 +79,10 @@ String generate(Program program, String language,
             return fill('repeat',
                 {'d': depth, 'n': value(s.count), 'body': indent(inner)});
         }
-      }).join('\n');
+      }
+  block = (body, depth) => body
+      .map((s) => '\u0001${s.blockId}\u0002${statement(s, depth)}')
+      .join('\n');
 
   var body = block(program.body, 0);
   final events = <String, List<Stmt>>{};
@@ -87,5 +101,13 @@ String generate(Program program, String language,
   }
   if (target.indentBody) body = indent(body);
   final decls = vars.map((v) => fill('decl', {'name': v})).join('\n');
-  return fill('program', {'decls': decls, 'body': body});
+  final marked = fill('program', {'decls': decls, 'body': body}).split('\n');
+  final mark = RegExp('\u0001(.*?)\u0002');
+  final lines = <String, Set<int>>{};
+  for (var i = 0; i < marked.length; i++) {
+    for (final m in mark.allMatches(marked[i])) {
+      lines.putIfAbsent(m[1]!, () => {}).add(i);
+    }
+  }
+  return (code: marked.join('\n').replaceAll(mark, ''), lines: lines);
 }

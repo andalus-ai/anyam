@@ -1,5 +1,6 @@
 import 'package:anyam_app/extensions.dart';
 import 'package:anyam_codegen/anyam_codegen.dart';
+import 'package:anyam_design_system/anyam_design_system.dart';
 import 'package:anyam_app/home_page.dart';
 import 'package:anyam_app/main.dart';
 import 'package:anyam_editor/anyam_editor.dart';
@@ -83,5 +84,20 @@ void main() {
     expect(generate(ws.registry.compile(ws.blocks), 'Python', ws.registry.ops),
         contains('turtle.onscreenclick(on_clicked)'));
     expect(t.takeException(), isNull);
+  });
+
+  testWidgets('running highlights the generated line', (t) async {
+    final ws = await pump(t, const Size(1200, 800));
+    ws.drop(ws.create('move'), index: 0);
+    Set<int> lit() => t.widget<CodeView>(find.byType(CodeView)).highlighted;
+    final run = ws.run();
+    await t.pump();
+    expect(lit(), isNotEmpty);
+    while (ws.running) {
+      await t.pump(const Duration(milliseconds: 150));
+    }
+    await run;
+    await t.pump();
+    expect(lit(), isEmpty);
   });
 }
