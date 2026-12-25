@@ -70,6 +70,12 @@ paths. Required variables are checked against the manifest before rendering.
 
 ## Scope
 
-This workflow scaffolds a Flutter project from template assets. It is separate
-from compiling Anyam's visual-program IR into Flutter widgets. The existing
-Python, JavaScript, and Dart generators remain source-code backends.
+This workflow scaffolds a Flutter project from template assets. IR compilation
+is a separate code-generation stage: `generate(program, 'Flutter')` emits a
+runnable Flutter app with a turtle drawing runtime. Generated Flutter programs
+also expose `AnyamRuntime` and `AnyamTraceEvent`; each executed source statement
+records its originating workspace `blockId`, and the generated app displays the
+execution trace alongside the drawing. This trace is observational: interactive
+pause, resume, and single-step controls are not implemented yet.
+
+The Python, JavaScript, and Dart generators remain source-code backends.
