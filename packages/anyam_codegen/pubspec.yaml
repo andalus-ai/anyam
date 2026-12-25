@@ -4,9 +4,9 @@ environment:
   sdk: ^3.4.0
 dependencies:
   anyam_core: {path: ../anyam_core}
-  flutter_test:
-    sdk: flutter
   mustache_template: ^2.0.0
   path: ^1.9.1
 dev_dependencies:
+  flutter_test:
+    sdk: flutter
   flutter_lints: ^4.0.0
