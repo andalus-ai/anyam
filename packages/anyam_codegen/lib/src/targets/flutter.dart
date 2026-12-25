@@ -68,6 +68,12 @@ class _AnyamProgramState extends State<AnyamProgram> {
           }, child: const Text('Reset')),
         ]),
         Text('Status: ' + controller.status.name + ' • Steps: ' + controller.steps.toString()),
+        if (controller.diagnostic != null)
+          ListTile(
+            leading: const Icon(Icons.error_outline, color: Colors.red),
+            title: Text(controller.diagnostic!.message),
+            subtitle: Text(controller.diagnostic!.code + ' • ' + (controller.diagnostic!.blockId ?? 'unknown block')),
+          ),
         Expanded(flex: 3, child: Center(child: CustomPaint(
           painter: runtime.turtle, size: const Size(640, 480),
         ))),
@@ -99,7 +105,20 @@ Future<void> _execute(
 {{body}}
 }
 
-enum AnyamExecutionStatus { idle, running, paused, completed, stopped }
+enum AnyamExecutionStatus { idle, running, paused, completed, stopped, failed }
+
+class AnyamRuntimeDiagnostic {
+  const AnyamRuntimeDiagnostic({
+    required this.code,
+    required this.message,
+    required this.blockId,
+    required this.step,
+  });
+  final String code;
+  final String message;
+  final String? blockId;
+  final int step;
+}
 
 class AnyamExecutionController extends ChangeNotifier {
   AnyamExecutionStatus status = AnyamExecutionStatus.idle;
@@ -108,6 +127,8 @@ class AnyamExecutionController extends ChangeNotifier {
   bool _pauseAfterStep = false;
   int steps = 0;
   String? currentBlockId;
+  AnyamRuntimeDiagnostic? diagnostic;
+  static const int maxSteps = 5000;
 
   bool get isActive => status == AnyamExecutionStatus.running || status == AnyamExecutionStatus.paused;
   bool get isRunning => status == AnyamExecutionStatus.running;
@@ -118,12 +139,23 @@ class AnyamExecutionController extends ChangeNotifier {
     _stopRequested = false;
     steps = 0;
     currentBlockId = null;
+    diagnostic = null;
     status = AnyamExecutionStatus.running;
     _pauseAfterStep = singleStep;
     notifyListeners();
     try {
       await execute();
-      if (!_stopRequested) status = AnyamExecutionStatus.completed;
+      if (!_stopRequested && status != AnyamExecutionStatus.failed) {
+        status = AnyamExecutionStatus.completed;
+      }
+    } catch (error) {
+      diagnostic = AnyamRuntimeDiagnostic(
+        code: 'runtime_error',
+        message: 'Execution failed: ' + error.toString(),
+        blockId: currentBlockId,
+        step: steps,
+      );
+      status = AnyamExecutionStatus.failed;
     } finally {
       _gate = null;
       if (_stopRequested) status = AnyamExecutionStatus.stopped;
@@ -132,9 +164,20 @@ class AnyamExecutionController extends ChangeNotifier {
   }
 
   Future<bool> beforeStep(String blockId) async {
-    if (_stopRequested) return false;
+    if (_stopRequested || status == AnyamExecutionStatus.failed) return false;
     if (status == AnyamExecutionStatus.paused) await _gate?.future;
     if (_stopRequested) return false;
+    if (steps >= maxSteps) {
+      diagnostic = AnyamRuntimeDiagnostic(
+        code: 'step_limit_exceeded',
+        message: 'Execution stopped after ' + maxSteps.toString() + ' steps to prevent an infinite loop.',
+        blockId: blockId,
+        step: steps,
+      );
+      status = AnyamExecutionStatus.failed;
+      notifyListeners();
+      return false;
+    }
     steps++;
     currentBlockId = blockId;
     if (_pauseAfterStep) {
@@ -177,6 +220,7 @@ class AnyamExecutionController extends ChangeNotifier {
     status = AnyamExecutionStatus.stopped;
     steps = 0;
     currentBlockId = null;
+    diagnostic = null;
     notifyListeners();
   }
 }
