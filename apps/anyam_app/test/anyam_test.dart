@@ -90,4 +90,12 @@ void main() {
         '{"id":"same","type":"turn","values":{}}]}');
     expect(ws.error, contains('Duplicate block id'));
   });
+  test('IR statements retain block ids for source mapping', () {
+    final ws = Workspace(registry);
+    final move = ws.create('move');
+    ws.drop(move, index: 0);
+    final json = registry.compile(ws.blocks).toJson();
+    final statement = (json['onStart'] as List).single as Map;
+    expect(statement['blockId'], move.id);
+  });
 }

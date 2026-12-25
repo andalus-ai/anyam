@@ -45,9 +45,20 @@ class Block {
           inputs ?? this.inputs, at);
 }
 
-class CompileError implements Exception {
-  CompileError(this.message);
+class CompileDiagnostic {
+  const CompileDiagnostic({required this.code, required this.message, this.blockId});
+  final String code;
   final String message;
+  final String? blockId;
+}
+
+class CompileError implements Exception {
+  CompileError(this.message, {this.code = 'compile_error', this.blockId});
+  final String message;
+  final String code;
+  final String? blockId;
+  CompileDiagnostic get diagnostic => CompileDiagnostic(
+      code: code, message: message, blockId: blockId);
   @override
   String toString() => message;
 }
@@ -74,7 +85,20 @@ class Scope {
   }
 
   List<Stmt> lower(List<Block> blocks) =>
-      [for (final b in blocks) registry[b.type].lower(b, this) as Stmt];
+      [for (final b in blocks) _lowerStatement(b)];
+
+  Stmt _lowerStatement(Block block) {
+    try {
+      final lowered = registry[block.type].lower(block, this);
+      if (lowered is! Stmt) {
+        throw CompileError('Block is not a statement.', code: 'invalid_statement');
+      }
+      return lowered;
+    } on CompileError catch (error) {
+      if (error.blockId != null) rethrow;
+      throw CompileError(error.message, code: error.code, blockId: block.id);
+    }
+  }
 
   Expr input(Block b, String key) {
     final p = b.inputs[key];

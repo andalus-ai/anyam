@@ -35,14 +35,14 @@ class Move extends Stmt {
   Move(super.blockId, this.steps);
   final Expr steps;
   @override
-  toJson() => {'type': 'Move', 'steps': steps.toJson()};
+  toJson() => {'type': 'Move', 'blockId': blockId, 'steps': steps.toJson()};
 }
 
 class Turn extends Stmt {
   Turn(super.blockId, this.degrees);
   final Expr degrees;
   @override
-  toJson() => {'type': 'Turn', 'degrees': degrees.toJson()};
+  toJson() => {'type': 'Turn', 'blockId': blockId, 'degrees': degrees.toJson()};
 }
 
 class Assign extends Stmt {
@@ -52,7 +52,7 @@ class Assign extends Stmt {
   final bool add;
   @override
   toJson() =>
-      {'type': add ? 'Change' : 'Set', 'name': name, 'value': value.toJson()};
+      {'type': add ? 'Change' : 'Set', 'blockId': blockId, 'name': name, 'value': value.toJson()};
 }
 
 class Repeat extends Stmt {
@@ -62,6 +62,7 @@ class Repeat extends Stmt {
   @override
   toJson() => {
         'type': 'Repeat',
+        'blockId': blockId,
         'count': count.toJson(),
         'body': [for (final s in body) s.toJson()],
       };
@@ -91,6 +92,7 @@ class If extends Stmt {
   @override
   toJson() => {
         'type': 'If',
+        'blockId': blockId,
         'condition': condition.toJson(),
         'then': [for (final s in then) s.toJson()],
         'else': [for (final s in orElse) s.toJson()],
@@ -105,6 +107,7 @@ class Custom extends Stmt {
   @override
   toJson() => {
         'type': op,
+        'blockId': blockId,
         'args': {for (final e in args.entries) e.key: e.value.toJson()},
       };
 }

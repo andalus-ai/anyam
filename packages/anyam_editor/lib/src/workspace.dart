@@ -20,6 +20,7 @@ class Workspace extends ChangeNotifier implements Turtle {
   Offset pos = Offset.zero;
   double heading = 0;
   String? active, error;
+  CompileDiagnostic? diagnostic;
   String language = 'Python';
   bool running = false, _stop = false;
   var _id = 0, revision = 0;
@@ -307,6 +308,7 @@ class Workspace extends ChangeNotifier implements Turtle {
 
   Future<void> run() async {
     error = null;
+    diagnostic = null;
     lines.clear();
     said.clear();
     state.clear();
@@ -329,6 +331,7 @@ class Workspace extends ChangeNotifier implements Turtle {
       solved = done && (challenge?.matches(drawn) ?? false);
     } on CompileError catch (e) {
       error = e.message;
+      diagnostic = e.diagnostic;
     }
     running = false;
     active = null;
