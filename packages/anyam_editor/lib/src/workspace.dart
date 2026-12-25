@@ -20,7 +20,9 @@ class Workspace extends ChangeNotifier implements Turtle {
   Offset pos = Offset.zero;
   double heading = 0;
   String? active, error;
-  CompileDiagnostic? diagnostic;\n  RuntimeDiagnostic? runtimeDiagnostic;\n  final runtimeTrace = <RuntimeTraceEvent>[];
+  CompileDiagnostic? diagnostic;
+  RuntimeDiagnostic? runtimeDiagnostic;
+  final runtimeTrace = <RuntimeTraceEvent>[];
   String language = 'Python';
   bool running = false, _stop = false;
   var _id = 0, revision = 0;

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-import 'package:anyam_app/extensions.dart';\nimport 'package:anyam_core/anyam_core.dart';
+import 'package:anyam_app/extensions.dart';
+import 'package:anyam_core/anyam_core.dart';
 import 'package:anyam_codegen/anyam_codegen.dart';
 import 'package:anyam_editor/anyam_editor.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -109,4 +110,41 @@ void main() {
     final statement = (json['onStart'] as List).single as Map;
     expect(statement['blockId'], move.id);
   });
+  test('runtime step limit reports the source block', () async {
+    final ws = Workspace(registry);
+    final interpreter = Interpreter(ws, (_) async => true);
+    final completed = await interpreter.run([
+      Repeat('repeat-loop', NumLit(6000), const [])
+    ]);
+    expect(completed, isFalse);
+    expect(interpreter.diagnostic?.code, 'step_limit_exceeded');
+    expect(interpreter.diagnostic?.blockId, 'repeat-loop');
+    expect(interpreter.stepsExecuted, 5000);
+  });
+
+  test('missing extension operation reports runtime block and step', () async {
+    final ws = Workspace(registry);
+    final interpreter = Interpreter(ws, (_) async => true);
+    final completed = await interpreter.run([
+      Custom('extension-block-1', 'missing-op', const {})
+    ]);
+    expect(completed, isFalse);
+    expect(interpreter.diagnostic?.code, 'unknown_runtime_operation');
+    expect(interpreter.diagnostic?.blockId, 'extension-block-1');
+    expect(interpreter.diagnostic?.step, 1);
+  });
+
+  test('interpreter exposes ordered block trace events', () async {
+    final ws = Workspace(registry);
+    final interpreter = Interpreter(ws, (_) async => true);
+    final completed = await interpreter.run([
+      Move('move-a', NumLit(10)),
+      Turn('turn-b', NumLit(90)),
+    ]);
+    expect(completed, isTrue);
+    expect(interpreter.trace.map((event) => event.blockId),
+        ['move-a', 'turn-b']);
+    expect(interpreter.trace.map((event) => event.step), [1, 2]);
+  });
+
 }
