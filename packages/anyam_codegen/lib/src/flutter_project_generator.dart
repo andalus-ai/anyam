@@ -3,8 +3,6 @@ import 'dart:io';
 import 'package:path/path.dart' as p;
 
 import 'flutter_app_template.dart';
-import 'template_renderer.dart';
-
 typedef FlutterCommandRunner = Future<ProcessResult> Function(
   String executable,
   List<String> arguments, {
