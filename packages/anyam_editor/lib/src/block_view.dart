@@ -25,7 +25,7 @@ class BlockView extends ConsumerWidget {
           _input(ws, def, part.substring(1, part.length - 1))
         else
           Text('$part ', style: _white),
-      if (def.kind != 'reporter' && def.kind != 'boolean')
+      if (def.kind == 'statement')
         IconButton(
             tooltip: 'Delete block',
             icon: const Icon(Icons.close, size: 16, color: Colors.white),
@@ -39,7 +39,7 @@ class BlockView extends ConsumerWidget {
         child: slot == null
             ? null
             : BlockList(block.slots[slot]!, parent: block.id, slot: slot));
-    final view = def.kind == 'reporter' || def.kind == 'boolean'
+    final view = def.kind != 'statement'
         ? CustomPaint(
             painter: BlockPainter(def.shape, def.color, false),
             child: Padding(
@@ -57,13 +57,16 @@ class BlockView extends ConsumerWidget {
                               child: Text(slot, style: _white)),
                       slot),
               ]);
-    return Draggable<Block>(
-      data: block,
-      feedback: Material(
-          type: MaterialType.transparency,
-          child: Chip(label: Text(block.type))),
-      childWhenDragging: Opacity(opacity: .4, child: view),
-      child: view,
+    return BlockPathHitTest(
+      shape: def.shape,
+      child: Draggable<Block>(
+        data: block,
+        feedback: Material(
+            type: MaterialType.transparency,
+            child: Chip(label: Text(block.type))),
+        childWhenDragging: Opacity(opacity: .4, child: view),
+        child: view,
+      ),
     );
   }
 
