@@ -1,15 +1,14 @@
 import 'ir.dart';
 
-/// Block registry, workspace model and compiler (workspace -> IR).
+// Existing language model and compiler remain independent of Flutter.
 
 abstract interface class Turtle {
   void move(num steps);
   void turn(num degrees);
   void say(String text);
-  Map<String, Object> get state; // e.g. pen, for extensions
+  Map<String, Object> get state;
 }
 
-/// What a new instruction does, live and in each exported language.
 class Op {
   const Op(this.run, this.templates);
   final void Function(Turtle, Map<String, num>) run;
@@ -19,10 +18,10 @@ class Op {
 class Block {
   Block(this.id, this.type, this.values,
       [this.slots = const {}, this.inputs = const {}, this.at]);
-  final (double, double)? at; // set when loose on the canvas
+  final (double, double)? at;
   Block place((double, double)? to) =>
       Block(id, type, values, slots, inputs, to);
-  final Map<String, Block> inputs; // plugged value blocks
+  final Map<String, Block> inputs;
   final String id, type;
   final Map<String, String> values;
   final Map<String, List<Block>> slots;
@@ -57,8 +56,8 @@ class CompileError implements Exception {
   final String message;
   final String code;
   final String? blockId;
-  CompileDiagnostic get diagnostic => CompileDiagnostic(
-      code: code, message: message, blockId: blockId);
+  CompileDiagnostic get diagnostic =>
+      CompileDiagnostic(code: code, message: message, blockId: blockId);
   @override
   String toString() => message;
 }
@@ -70,7 +69,7 @@ class Scope {
 
   String name(String raw) {
     final n = raw.trim();
-    if (!RegExp(r'^[A-Za-z_]\w*$').hasMatch(n)) {
+    if (!RegExp(r'^[A-Za-z_]\\w*$').hasMatch(n)) {
       throw CompileError('"$raw" is not a variable name. Start with a letter.');
     }
     return n;
@@ -135,21 +134,61 @@ class Scope {
   }
 }
 
+/// Semantic connector categories shared by the compiler and editor.
+enum ConnectorKind { statement, reporter, boolean }
+
+/// Direction is expressed from the block's perspective.
+enum ConnectorDirection { input, output }
+
+class ConnectorSpec {
+  const ConnectorSpec(this.kind, this.direction);
+  final ConnectorKind kind;
+  final ConnectorDirection direction;
+}
+
+/// Pure compatibility rules; deliberately contains no Flutter/editor types.
+class ConnectorRules {
+  static bool canConnect(ConnectorSpec output, ConnectorSpec input) =>
+      output.direction == ConnectorDirection.output &&
+      input.direction == ConnectorDirection.input &&
+      output.kind == input.kind;
+}
+
 /// Add a block to the language by registering one of these.
 class BlockDef {
   const BlockDef(
       this.type, this.label, this.shape, this.color, this.defaults, this.lower,
       {this.slots = const [], this.options = const {}});
-  final List<String> slots; // nested statement lists
-  final Map<String, List<String>> options; // dropdown inputs
-  final String type, label, shape; // label uses {input} placeholders
+  final List<String> slots;
+  final Map<String, List<String>> options;
+  final String type, label, shape;
   final int color;
   final Map<String, String> defaults;
-  final Object Function(Block, Scope) lower; // Stmt, Expr or Compare
+  final Object Function(Block, Scope) lower;
 
-  /// Connector contract: what this block is, and what each input accepts.
+  // Kept for source compatibility with existing editor integrations.
   String get kind =>
       shape == 'reporter' || shape == 'boolean' ? shape : 'statement';
+
+  ConnectorSpec get outputConnector => ConnectorSpec(
+        switch (kind) {
+          'reporter' => ConnectorKind.reporter,
+          'boolean' => ConnectorKind.boolean,
+          _ => ConnectorKind.statement,
+        },
+        ConnectorDirection.output,
+      );
+
+  ConnectorSpec? inputConnector(String key) {
+    final kind = socket(key);
+    if (kind == null) return null;
+    return ConnectorSpec(
+      kind == 'boolean' ? ConnectorKind.boolean : ConnectorKind.reporter,
+      ConnectorDirection.input,
+    );
+  }
+
+  // Kept as a compatibility adapter while callers migrate to ConnectorSpec.
   String? socket(String key) => key == 'name' || options.containsKey(key)
       ? null
       : (key == 'condition' ? 'boolean' : 'reporter');

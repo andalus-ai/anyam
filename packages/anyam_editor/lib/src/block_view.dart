@@ -65,21 +65,24 @@ class BlockView extends ConsumerWidget {
   }
 
   Widget _input(Workspace ws, BlockDef def, String name) {
-    final kind = def.socket(name);
+    final connector = def.inputConnector(name);
     final field = BlockInput(
       key: ValueKey('${block.id}.$name.${ws.revision}'),
       value: block.values[name]!,
       options: def.options[name],
       onChanged: (v) => ws.edit(block.id, name, v));
-    if (kind == null) return field;
+    if (connector == null) return field;
     final plugged = block.inputs[name];
     return Socket(
-      accepts: (b) =>
-          b.type != stackType && ws.registry[b.type].kind == kind,
+      accepts: (candidate) {
+        if (candidate.type == stackType) return false;
+        final output = ws.registry[candidate.type].outputConnector;
+        return ConnectorRules.canConnect(output, connector);
+      },
       onDrop: (b) => ws.plug(b, block.id, name),
       child: plugged != null
           ? BlockView(plugged, key: ValueKey(plugged.id))
-          : kind == 'reporter'
+          : connector.kind == ConnectorKind.reporter
               ? field
               : CustomPaint(
                   painter: BlockPainter('boolean', 0xFF6E2A3C, false),
