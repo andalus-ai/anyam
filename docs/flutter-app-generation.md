@@ -72,10 +72,12 @@ paths. Required variables are checked against the manifest before rendering.
 
 This workflow scaffolds a Flutter project from template assets. IR compilation
 is a separate code-generation stage: `generate(program, 'Flutter')` emits a
-runnable Flutter app with a turtle drawing runtime. Generated Flutter programs
-also expose `AnyamRuntime` and `AnyamTraceEvent`; each executed source statement
-records its originating workspace `blockId`, and the generated app displays the
-execution trace alongside the drawing. This trace is observational: interactive
-pause, resume, and single-step controls are not implemented yet.
+runnable Flutter app with a turtle drawing runtime. Generated Flutter programs expose `AnyamRuntime`, `AnyamTraceEvent`, and
+`AnyamExecutionController`. The generated app provides Run, Pause, Resume,
+Step, and Reset controls. Each executed source statement records its originating
+workspace `blockId`, and the app highlights the current trace entry alongside
+the drawing. Execution yields between steps so the UI can process controls.
+Reset requests cooperative cancellation at the next statement boundary and
+clears the drawing and trace.
 
 The Python, JavaScript, and Dart generators remain source-code backends.
