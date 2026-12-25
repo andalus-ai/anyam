@@ -21,7 +21,7 @@ void main() {
     final source = generate(program, 'Flutter');
 
     expect(source, contains("import 'package:material_ui/material_ui.dart';"));
-    expect(source, contains('class AnyamProgram extends StatelessWidget'));
+    expect(source, contains('class AnyamProgram extends StatefulWidget'));
     expect(source, contains('class AnyamTurtle extends CustomPainter'));
     expect(source, contains('num v_steps = 0;'));
     expect(source, contains('v_steps = 12;'));
@@ -30,6 +30,15 @@ void main() {
     expect(source, contains('runtime.turtle.turn(90);'));
     expect(source, contains('if (v_steps > 0)'));
     expect(source, contains('class AnyamRuntime'));
+    expect(source, contains('class AnyamExecutionController extends ChangeNotifier'));
+    expect(source, contains('enum AnyamExecutionStatus'));
+    expect(source, contains("child: const Text('Run')"));
+    expect(source, contains("child: const Text('Pause')"));
+    expect(source, contains("child: const Text('Resume')"));
+    expect(source, contains("child: const Text('Step')"));
+    expect(source, contains("child: const Text('Reset')"));
+    expect(source, contains("beforeStep('move-forward')"));
+    expect(source, contains('await Future<void>.delayed(Duration.zero)'));
     expect(source, contains('class AnyamTraceEvent'));
     expect(source, contains("runtime.visit('set-steps');"));
     expect(source, contains("runtime.visit('move-forward');"));
