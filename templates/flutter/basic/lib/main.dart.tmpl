@@ -1,0 +1,51 @@
+import 'package:flutter/material.dart';
+
+void main() {
+  runApp(const {{className}}App());
+}
+
+class {{className}}App extends StatelessWidget {
+  const {{className}}App({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: {{{displayName}}},
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
+        useMaterial3: true,
+      ),
+      home: const {{className}}HomePage(),
+    );
+  }
+}
+
+class {{className}}HomePage extends StatelessWidget {
+  const {{className}}HomePage({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text({{{displayName}}})),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.flutter_dash, size: 64),
+              const SizedBox(height: 16),
+              Text(
+                {{{displayName}}},
+                style: Theme.of(context).textTheme.headlineMedium,
+                textAlign: TextAlign.center,
+              ),
+              const SizedBox(height: 8),
+              const Text('Your Flutter application is ready to build.'),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

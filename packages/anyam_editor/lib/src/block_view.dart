@@ -18,15 +18,18 @@ class BlockView extends ConsumerWidget {
     final def = ws.registry[block.type];
     final header = Row(mainAxisSize: MainAxisSize.min, children: [
       const SizedBox(width: 12),
+      BlockIcon(blockType: block.type, size: 18),
+      const SizedBox(width: 6),
       for (final part in def.label.split(' '))
         if (part.startsWith('{'))
           _input(ws, def, part.substring(1, part.length - 1))
         else
           Text('$part ', style: _white),
-      if (def.kind == 'statement') IconButton(
-          tooltip: 'Delete block',
-          icon: const Icon(Icons.close, size: 16, color: Colors.white),
-          onPressed: () => ws.remove(block.id)),
+      if (def.kind == 'statement')
+        IconButton(
+            tooltip: 'Delete block',
+            icon: const Icon(Icons.close, size: 16, color: Colors.white),
+            onPressed: () => ws.remove(block.id)),
     ]);
     Widget surface(Widget head, [String? slot]) => BlockSurface(
         shape: def.shape,
@@ -43,22 +46,22 @@ class BlockView extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 14),
                 child: header))
         : def.slots.isEmpty
-        ? surface(header)
-        : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            for (final slot in def.slots)
-              surface(
-                  slot == def.slots.first
-                      ? header
-                      : Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Text(slot, style: _white)),
-                  slot),
-          ]);
+            ? surface(header)
+            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                for (final slot in def.slots)
+                  surface(
+                      slot == def.slots.first
+                          ? header
+                          : Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Text(slot, style: _white)),
+                      slot),
+              ]);
     return Draggable<Block>(
       data: block,
       feedback: Material(
-                type: MaterialType.transparency,
-                child: Chip(label: Text(block.type))),
+          type: MaterialType.transparency,
+          child: Chip(label: Text(block.type))),
       childWhenDragging: Opacity(opacity: .4, child: view),
       child: view,
     );
