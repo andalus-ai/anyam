@@ -24,7 +24,7 @@ class FlutterAppOptions {
 
 /// Facade for the `flutter/basic` repository template.
 ///
-/// [templateRoot] must point to the repository's `template/` directory.
+/// [templateRoot] must point to the repository's `templates/` directory.
 class FlutterAppTemplate {
   const FlutterAppTemplate({required this.templateRoot});
 

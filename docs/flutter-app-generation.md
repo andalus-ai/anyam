@@ -1,13 +1,13 @@
 # Project templates and Flutter app generation
 
-Anyam keeps project-generation assets in the repository-level `template/`
+Anyam keeps project-generation assets in the repository-level `templates/`
 directory. The assets are shared by code generators and future tooling; they
 are not embedded in `anyam_codegen`.
 
 ## Directory convention
 
 ```text
-template/
+templates/
   flutter/
     basic/
       template.json
@@ -30,7 +30,7 @@ import 'dart:io';
 
 import 'package:anyam_codegen/anyam_codegen.dart';
 
-final renderer = TemplateRenderer(root: Directory('template'));
+final renderer = TemplateRenderer(root: Directory('templates'));
 final files = renderer.render('flutter/basic', {
   'name': 'inventory_mobile',
   'className': 'InventoryMobile',
@@ -49,7 +49,7 @@ writing and export remain the caller's responsibility.
 ## Flutter basic template
 
 `FlutterAppTemplate` is a convenience facade for `flutter/basic`. Supply
-`templateRoot` pointing at the repository's `template/` directory and
+`templateRoot` pointing at the repository's `templates/` directory and
 provide `FlutterAppOptions`. The generated scaffold includes:
 
 - `pubspec.yaml` and `analysis_options.yaml`.

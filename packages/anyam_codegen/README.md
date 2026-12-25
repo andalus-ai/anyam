@@ -5,12 +5,12 @@ for Anyam IR and a reusable renderer for repository-level project templates.
 
 ## Template assets
 
-Project templates live in the repository's top-level `template/` directory,
+Project templates live in the repository's top-level `templates/` directory,
 not as embedded strings in this package. The layout is platform-first:
 
-- `template/flutter/<template-id>/`
-- `template/react/<template-id>/`
-- `template/html_canvas/<template-id>/`
+- `templates/flutter/<template-id>/`
+- `templates/react/<template-id>/`
+- `templates/html_canvas/<template-id>/`
 
 Each template contains a `template.json` manifest and Mustache source files
 ending in `.tmpl`. Rendering removes the suffix to produce the project path.
@@ -23,7 +23,7 @@ import 'dart:io';
 import 'package:anyam_codegen/anyam_codegen.dart';
 
 void main() {
-  final renderer = TemplateRenderer(root: Directory('template'));
+  final renderer = TemplateRenderer(root: Directory('templates'));
   final files = renderer.render('flutter/basic', {
     'name': 'inventory_mobile',
     'className': 'InventoryMobile',
@@ -38,7 +38,7 @@ void main() {
 ```
 
 The root is explicit because templates are repository assets rather than
-package resources. Applications should resolve the repository/template path
+package resources. Applications should resolve the repository/templates path
 from their workspace or configuration and pass it to the renderer.
 
 `FlutterAppTemplate` is a convenience facade for `flutter/basic` and takes

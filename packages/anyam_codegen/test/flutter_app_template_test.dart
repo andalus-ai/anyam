@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   final template = FlutterAppTemplate(
-    templateRoot: Directory('../../template'),
+    templateRoot: Directory('../../templates'),
   );
 
   test('generates a Flutter application from repository template assets', () {
