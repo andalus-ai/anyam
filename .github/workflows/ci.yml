@@ -11,6 +11,9 @@ jobs:
       - name: analyze and test codegen package
         working-directory: packages/anyam_codegen
         run: flutter pub get && flutter analyze && flutter test
+      - name: generate and build a real Flutter project
+        working-directory: packages/anyam_codegen
+        run: dart run tool/flutter_generation_smoke.dart
       - run: flutter create . --platforms=web && rm -f test/widget_test.dart analysis_options.yaml
       - name: analyze and test
         shell: bash
