@@ -79,7 +79,7 @@ void main() {
       final path = painter.pathFor(size);
       final hitGeometry = BlockLayoutGeometry(size: size);
 
-      expect(painter.hitTest(const Offset(60, 30), size), isTrue);
+      expect(painter.containsPoint(const Offset(60, 30), size), isTrue);
       expect(
         hitGeometry.hitTest(const Offset(1, 1), outline: path),
         BlockHitRegion.outside,

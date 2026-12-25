@@ -126,7 +126,7 @@ class BlockPainter extends CustomPainter {
 
   Path pathFor(Size size) => shapeRegistry[shape].buildPath(size);
 
-  bool hitTest(Offset position, Size size) => pathFor(size).contains(position);
+  bool containsPoint(Offset position, Size size) => pathFor(size).contains(position);
 
   @override
   void paint(Canvas canvas, Size size) {
