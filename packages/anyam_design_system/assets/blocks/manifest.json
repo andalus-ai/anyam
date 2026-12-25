@@ -1,0 +1,99 @@
+{
+  "schemaVersion": 1,
+  "shapes": [
+    {
+      "id": "stack",
+      "asset": "shapes/stack.svg",
+      "kind": "statement"
+    },
+    {
+      "id": "cavity",
+      "asset": "shapes/cavity.svg",
+      "kind": "statement-container"
+    },
+    {
+      "id": "reporter",
+      "asset": "shapes/reporter.svg",
+      "kind": "value"
+    },
+    {
+      "id": "boolean",
+      "asset": "shapes/boolean.svg",
+      "kind": "boolean"
+    }
+  ],
+  "blocks": [
+    {
+      "id": "move",
+      "shape": "stack",
+      "color": "#2F5D8C",
+      "icon": "icons/move.svg"
+    },
+    {
+      "id": "turn",
+      "shape": "stack",
+      "color": "#2F5D8C",
+      "icon": "icons/turn.svg"
+    },
+    {
+      "id": "square",
+      "shape": "stack",
+      "color": "#7A4E9C",
+      "icon": "icons/square.svg"
+    },
+    {
+      "id": "repeat",
+      "shape": "cavity",
+      "color": "#9C3D54",
+      "icon": "icons/repeat.svg"
+    },
+    {
+      "id": "if",
+      "shape": "cavity",
+      "color": "#9C3D54",
+      "icon": "icons/if.svg"
+    },
+    {
+      "id": "say",
+      "shape": "stack",
+      "color": "#00796B",
+      "icon": "icons/say.svg"
+    },
+    {
+      "id": "compare",
+      "shape": "boolean",
+      "color": "#B7791F",
+      "icon": "icons/compare.svg"
+    },
+    {
+      "id": "math",
+      "shape": "reporter",
+      "color": "#3F7A5A",
+      "icon": "icons/math.svg"
+    },
+    {
+      "id": "set",
+      "shape": "stack",
+      "color": "#3F7A5A",
+      "icon": "icons/set.svg"
+    },
+    {
+      "id": "change",
+      "shape": "stack",
+      "color": "#3F7A5A",
+      "icon": "icons/change.svg"
+    },
+    {
+      "id": "penup",
+      "shape": "stack",
+      "color": "#455A64",
+      "icon": "icons/penup.svg"
+    },
+    {
+      "id": "pendown",
+      "shape": "stack",
+      "color": "#455A64",
+      "icon": "icons/pendown.svg"
+    }
+  ]
+}
