@@ -78,6 +78,9 @@ Step, and Reset controls. Each executed source statement records its originating
 workspace `blockId`, and the app highlights the current trace entry alongside
 the drawing. Execution yields between steps so the UI can process controls.
 Reset requests cooperative cancellation at the next statement boundary and
-clears the drawing and trace.
+clears the drawing and trace. The generated controller also enforces a 5,000-step
+limit and reports runtime exceptions or step-limit failures with the current
+source block ID and executed-step count. Failures remain visible in the generated
+app until reset or a new run.
 
 The Python, JavaScript, and Dart generators remain source-code backends.
