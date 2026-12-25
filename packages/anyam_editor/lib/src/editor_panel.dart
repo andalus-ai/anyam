@@ -14,7 +14,7 @@ class EditorPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final ws = ref.watch(workspace);
-    final script = [
+    final script = <Block>[
       for (final b in ws.blocks)
         if (b.at == null) b
     ];

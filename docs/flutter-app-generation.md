@@ -1,0 +1,75 @@
+# Flutter project generation
+
+Anyam keeps project-generation assets in the repository-level `templates/`
+directory. The first complete project template is `flutter/basic`.
+
+## Complete generation lifecycle
+
+`FlutterProjectGenerator` turns a template into a complete Flutter project:
+
+1. Validate project options and selected Flutter platforms.
+2. Read `templates/flutter/basic/template.json` and validate required inputs.
+3. Render all Mustache files from the template.
+4. Create a staging directory beside the requested destination.
+5. Run the installed Flutter SDK to scaffold platform runner directories.
+6. Write rendered project files over the SDK's starter Dart/configuration files.
+7. Run Dart formatting, dependency resolution, static analysis, and tests.
+8. Rename the staging directory to the requested destination.
+
+The destination must not already exist. A failed generation removes its staging
+directory and leaves the destination untouched. Flutter must be installed and
+available on `PATH`.
+
+## Usage
+
+~~~dart
+import 'dart:io';
+
+import 'package:anyam_codegen/anyam_codegen.dart';
+
+Future<void> main() async {
+  final generator = FlutterProjectGenerator(
+    templateRoot: Directory('templates'),
+  );
+
+  final result = await generator.generate(
+    FlutterProjectOptions(
+      app: const FlutterAppOptions(
+        name: 'inventory_mobile',
+        displayName: 'Inventory Mobile',
+        description: 'A mobile inventory application.',
+      ),
+      destination: Directory('build/inventory_mobile'),
+      platforms: const {'android', 'ios', 'web'},
+    ),
+  );
+
+  print('Generated ${result.directory.path}');
+  print('Wrote ${result.generatedFiles} template files');
+  print('Commands: ${result.commands.join(', ')}');
+}
+~~~
+
+The default platforms are Android, iOS, and web. Supported values are
+`android`, `ios`, `web`, `linux`, `macos`, and `windows`. Set
+`runAnalyze: false` or `runTests: false` to skip those verification steps.
+Formatting and `flutter pub get` always run.
+
+## Lower-level rendering
+
+For tools that need generated source without invoking the Flutter SDK, use
+`TemplateRenderer` or `FlutterAppTemplate` directly. These return a map of
+relative file paths to contents and do not write to disk.
+
+## Template contract
+
+Each template directory contains a `template.json` manifest describing its
+identifier, display metadata, rendering engine, and variables. Mustache source
+files end in `.tmpl`; the renderer strips that suffix when producing output
+paths. Required variables are checked against the manifest before rendering.
+
+## Scope
+
+This workflow scaffolds a Flutter project from template assets. It is separate
+from compiling Anyam's visual-program IR into Flutter widgets. The existing
+Python, JavaScript, and Dart generators remain source-code backends.

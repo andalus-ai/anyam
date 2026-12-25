@@ -1,0 +1,11 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:{{name}}/main.dart';
+
+void main() {
+  testWidgets('renders the application home page', (tester) async {
+    await tester.pumpWidget(const {{className}}App());
+
+    expect(find.text({{{displayName}}}), findsNWidgets(2));
+    expect(find.text('Your Flutter application is ready to build.'), findsOneWidget);
+  });
+}

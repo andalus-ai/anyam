@@ -1,39 +1,64 @@
-<!--
-This README describes the package. If you publish this package to pub.dev,
-this README's contents appear on the landing page for your package.
+# anyam_codegen
 
-For information about how to write a good package README, see the guide for
-[writing package pages](https://dart.dev/tools/pub/writing-package-pages).
+Code generation utilities for Anyam. The package exports IR-to-source
+generators and a reusable renderer for repository-level project templates.
 
-For general information about developing packages, see the Dart guide for
-[creating packages](https://dart.dev/guides/libraries/create-packages)
-and the Flutter guide for
-[developing packages and plugins](https://flutter.dev/to/develop-packages).
--->
+## Flutter project generation
 
-TODO: Put a short description of the package here that helps potential users
-know whether this package might be useful for them.
+The complete Flutter workflow is implemented by `FlutterProjectGenerator`.
+It validates inputs, loads the template manifest, renders files, asks the
+installed Flutter SDK to create platform runners, writes generated source,
+formats it, resolves dependencies, and runs analysis and tests.
 
-## Features
+~~~dart
+import 'dart:io';
 
-TODO: List what your package can do. Maybe include images, gifs, or videos.
+import 'package:anyam_codegen/anyam_codegen.dart';
 
-## Getting started
+Future<void> main() async {
+  final generator = FlutterProjectGenerator(
+    templateRoot: Directory('templates'),
+  );
 
-TODO: List prerequisites and provide or point to information on how to
-start using the package.
+  final result = await generator.generate(
+    FlutterProjectOptions(
+      app: const FlutterAppOptions(
+        name: 'inventory_mobile',
+        displayName: 'Inventory Mobile',
+        description: 'A mobile inventory application.',
+      ),
+      destination: Directory('build/inventory_mobile'),
+    ),
+  );
 
-## Usage
+  print(result.directory.path);
+}
+~~~
 
-TODO: Include short and useful examples for package users. Add longer examples
-to `/example` folder.
+The destination must not exist. Generation happens in a staging directory;
+a failure cleans up staging files instead of leaving a partial project.
+Flutter must be installed and available on `PATH`.
 
-```dart
-const like = 'sample';
-```
+## Template assets
 
-## Additional information
+Project templates live in the repository's top-level `templates/` directory:
 
-TODO: Tell users more about the package: where to find more information, how to
-contribute to the package, how to file issues, what response they can expect
-from the package authors, and more.
+- `templates/flutter/<template-id>/`
+- `templates/react/<template-id>/`
+- `templates/html_canvas/<template-id>/`
+
+Each template contains a `template.json` manifest and Mustache source files
+ending in `.tmpl`. Rendering removes the suffix to produce the project path.
+The manifest is the source of truth for required template variables.
+
+## Lower-level APIs
+
+Use `TemplateRenderer` to render any manifest-backed Mustache template into
+a map of relative paths and contents. `FlutterAppTemplate` is a convenience
+facade for `flutter/basic` when the Flutter SDK should not be invoked.
+
+## Boundaries
+
+The template renderer creates project files; it is separate from Anyam IR
+code generation. The Flutter starter is a project scaffold, not yet an
+IR-to-Flutter widget compiler.

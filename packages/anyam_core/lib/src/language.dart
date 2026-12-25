@@ -135,6 +135,26 @@ class Scope {
   }
 }
 
+/// Semantic connector categories shared by the compiler and editor.
+enum ConnectorKind { statement, reporter, boolean }
+
+/// Direction is expressed from the block's perspective.
+enum ConnectorDirection { input, output }
+
+class ConnectorSpec {
+  const ConnectorSpec(this.kind, this.direction);
+  final ConnectorKind kind;
+  final ConnectorDirection direction;
+}
+
+/// Pure compatibility rules; deliberately contains no Flutter/editor types.
+class ConnectorRules {
+  static bool canConnect(ConnectorSpec output, ConnectorSpec input) =>
+      output.direction == ConnectorDirection.output &&
+      input.direction == ConnectorDirection.input &&
+      output.kind == input.kind;
+}
+
 /// Add a block to the language by registering one of these.
 class BlockDef {
   const BlockDef(
@@ -148,8 +168,28 @@ class BlockDef {
   final Object Function(Block, Scope) lower; // Stmt, Expr or Compare
 
   /// Connector contract: what this block is, and what each input accepts.
+  // Compatibility adapter for integrations that still use string kinds.
   String get kind =>
       shape == 'reporter' || shape == 'boolean' ? shape : 'statement';
+
+  ConnectorSpec get outputConnector => ConnectorSpec(
+        switch (kind) {
+          'reporter' => ConnectorKind.reporter,
+          'boolean' => ConnectorKind.boolean,
+          _ => ConnectorKind.statement,
+        },
+        ConnectorDirection.output,
+      );
+
+  ConnectorSpec? inputConnector(String key) {
+    final inputKind = socket(key);
+    if (inputKind == null) return null;
+    return ConnectorSpec(
+      inputKind == 'boolean' ? ConnectorKind.boolean : ConnectorKind.reporter,
+      ConnectorDirection.input,
+    );
+  }
+
   String? socket(String key) => key == 'name' || options.containsKey(key)
       ? null
       : (key == 'condition' ? 'boolean' : 'reporter');
