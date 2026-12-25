@@ -3,3 +3,5 @@ publish_to: none
 environment:
   sdk: ^3.4.0
 dependencies:
+  flutter_test:
+    sdk: flutter

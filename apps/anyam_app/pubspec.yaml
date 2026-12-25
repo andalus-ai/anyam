@@ -16,7 +16,7 @@ dependencies:
   anyam_extension_control: {path: ../../extensions/anyam_extension_control}
   anyam_extension_math: {path: ../../extensions/anyam_extension_math}
   anyam_extension_variables: {path: ../../extensions/anyam_extension_variables}
-  flutter_riverpod: ^2.6.1
+  flutter_riverpod: ^3.5.0
 dev_dependencies:
   flutter_test: {sdk: flutter}
 flutter:

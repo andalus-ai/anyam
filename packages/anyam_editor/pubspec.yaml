@@ -8,5 +8,7 @@ dependencies:
   material_ui: ^1.0.0
   anyam_core: {path: ../anyam_core}
   anyam_design_system: {path: ../anyam_design_system}
-  flutter_riverpod: ^2.6.1
+  flutter_riverpod: ^3.5.0
   shared_preferences: ^2.3.0
+  flutter_test:
+    sdk: flutter

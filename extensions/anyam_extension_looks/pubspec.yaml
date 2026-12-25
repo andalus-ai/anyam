@@ -4,3 +4,5 @@ environment:
   sdk: ^3.4.0
 dependencies:
   anyam_core: {path: ../../packages/anyam_core}
+  flutter_test:
+    sdk: flutter

@@ -1,4 +1,5 @@
 import 'ir.dart';
+
 /// Block registry, workspace model and compiler (workspace -> IR).
 
 abstract interface class Turtle {
@@ -16,9 +17,11 @@ class Op {
 }
 
 class Block {
-  Block(this.id, this.type, this.values, [this.slots = const {}, this.inputs = const {}, this.at]);
+  Block(this.id, this.type, this.values,
+      [this.slots = const {}, this.inputs = const {}, this.at]);
   final (double, double)? at; // set when loose on the canvas
-  Block place((double, double)? to) => Block(id, type, values, slots, inputs, to);
+  Block place((double, double)? to) =>
+      Block(id, type, values, slots, inputs, to);
   final Map<String, Block> inputs; // plugged value blocks
   final String id, type;
   final Map<String, String> values;
@@ -34,7 +37,9 @@ class Block {
             e.key: [for (final b in e.value) b.toJson()]
         },
       };
-  Block copyWith({Map<String, String>? values, Map<String, List<Block>>? slots,
+  Block copyWith(
+          {Map<String, String>? values,
+          Map<String, List<Block>>? slots,
           Map<String, Block>? inputs}) =>
       Block(id, type, values ?? this.values, slots ?? this.slots,
           inputs ?? this.inputs, at);
@@ -86,8 +91,8 @@ class Scope {
 
 /// Add a block to the language by registering one of these.
 class BlockDef {
-  const BlockDef(this.type, this.label, this.shape, this.color, this.defaults,
-      this.lower,
+  const BlockDef(
+      this.type, this.label, this.shape, this.color, this.defaults, this.lower,
       {this.slots = const [], this.options = const {}});
   final List<String> slots; // nested statement lists
   final Map<String, List<String>> options; // dropdown inputs
@@ -121,4 +126,3 @@ class BlockRegistry {
           if (b.at == null) b
       ]));
 }
-
