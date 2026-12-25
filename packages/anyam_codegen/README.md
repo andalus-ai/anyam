@@ -1,12 +1,47 @@
 # anyam_codegen
 
-Code generation utilities for Anyam. The package exports source generators
-for Anyam IR and a reusable renderer for repository-level project templates.
+Code generation utilities for Anyam. The package exports IR-to-source
+generators and a reusable renderer for repository-level project templates.
+
+## Flutter project generation
+
+The complete Flutter workflow is implemented by `FlutterProjectGenerator`.
+It validates inputs, loads the template manifest, renders files, asks the
+installed Flutter SDK to create platform runners, writes generated source,
+formats it, resolves dependencies, and runs analysis and tests.
+
+~~~dart
+import 'dart:io';
+
+import 'package:anyam_codegen/anyam_codegen.dart';
+
+Future<void> main() async {
+  final generator = FlutterProjectGenerator(
+    templateRoot: Directory('templates'),
+  );
+
+  final result = await generator.generate(
+    FlutterProjectOptions(
+      app: const FlutterAppOptions(
+        name: 'inventory_mobile',
+        displayName: 'Inventory Mobile',
+        description: 'A mobile inventory application.',
+      ),
+      destination: Directory('build/inventory_mobile'),
+    ),
+  );
+
+  print(result.directory.path);
+}
+~~~
+
+The destination must not exist. Generation happens in a staging directory;
+a failure cleans up staging files instead of leaving a partial project.
+Flutter must be installed and available on `PATH`.
 
 ## Template assets
 
-Project templates live in the repository's top-level `templates/` directory,
-not as embedded strings in this package. The layout is platform-first:
+Project templates live in the repository's top-level `templates/` directory:
 
 - `templates/flutter/<template-id>/`
 - `templates/react/<template-id>/`
@@ -14,36 +49,13 @@ not as embedded strings in this package. The layout is platform-first:
 
 Each template contains a `template.json` manifest and Mustache source files
 ending in `.tmpl`. Rendering removes the suffix to produce the project path.
+The manifest is the source of truth for required template variables.
 
-## Rendering a template
+## Lower-level APIs
 
-```dart
-import 'dart:io';
-
-import 'package:anyam_codegen/anyam_codegen.dart';
-
-void main() {
-  final renderer = TemplateRenderer(root: Directory('templates'));
-  final files = renderer.render('flutter/basic', {
-    'name': 'inventory_mobile',
-    'className': 'InventoryMobile',
-    'displayName': '"Inventory Mobile"',
-    'displayNameText': 'Inventory Mobile',
-    'description': 'A mobile inventory application.',
-    'descriptionYaml': '"A mobile inventory application."',
-  });
-
-  print(files.keys);
-}
-```
-
-The root is explicit because templates are repository assets rather than
-package resources. Applications should resolve the repository/templates path
-from their workspace or configuration and pass it to the renderer.
-
-`FlutterAppTemplate` is a convenience facade for `flutter/basic` and takes
-the same explicit template root. Platform runner directories are generated
-by the installed Flutter SDK, avoiding stale checked-in native projects.
+Use `TemplateRenderer` to render any manifest-backed Mustache template into
+a map of relative paths and contents. `FlutterAppTemplate` is a convenience
+facade for `flutter/basic` when the Flutter SDK should not be invoked.
 
 ## Boundaries
 

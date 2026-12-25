@@ -9,6 +9,7 @@
     "className": { "type": "string", "required": true },
     "displayName": { "type": "string", "required": true },
     "displayNameText": { "type": "string", "required": true },
-    "description": { "type": "string", "required": true }
+    "description": { "type": "string", "required": true },
+    "descriptionYaml": { "type": "string", "required": true }
   }
 }
