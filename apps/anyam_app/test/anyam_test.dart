@@ -93,8 +93,8 @@ void main() {
   test('compile diagnostics identify the offending block', () async {
     final ws = Workspace(registry);
     final set = ws.create('set');
-    ws.edit(set.id, 'name', 'not valid');
     ws.drop(set, index: 0);
+    ws.edit(set.id, 'name', 'not valid');
     await ws.run();
     expect(ws.error, contains('not a variable name'));
     expect(ws.diagnostic?.code, 'compile_error');
