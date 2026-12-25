@@ -143,6 +143,7 @@ class AnyamExecutionController extends ChangeNotifier {
       _gate = Completer<void>();
     }
     notifyListeners();
+    await Future<void>.delayed(Duration.zero);
     return true;
   }
 
