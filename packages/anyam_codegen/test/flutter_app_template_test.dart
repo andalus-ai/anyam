@@ -1,10 +1,14 @@
+import 'dart:io';
+
 import 'package:anyam_codegen/anyam_codegen.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  const template = FlutterAppTemplate();
+  final template = FlutterAppTemplate(
+    templateRoot: Directory('../../template'),
+  );
 
-  test('generates a minimal Flutter application project', () {
+  test('generates a Flutter application from repository template assets', () {
     final files = template.generate(
       const FlutterAppOptions(
         name: 'inventory_mobile',
