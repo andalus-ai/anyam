@@ -10,6 +10,7 @@ final workspace = ChangeNotifierProvider<Workspace>(
     (_) => throw UnimplementedError('Override with a Workspace'));
 
 const stackType = '_stack'; // a loose stack on the canvas
+const workspaceSchemaVersion = 2;
 
 class Workspace extends ChangeNotifier implements Turtle {
   Workspace(this.registry);
@@ -25,9 +26,18 @@ class Workspace extends ChangeNotifier implements Turtle {
   final _undo = <List<Block>>[], _redo = <List<Block>>[];
   String? _lastEdit;
 
+  String _newId() => 'b${_id++}';
+
+  void _reserveId(String id) {
+    if (id.startsWith('b')) {
+      final value = int.tryParse(id.substring(1));
+      if (value != null && value >= _id) _id = value + 1;
+    }
+  }
+
   Block create(String type) {
     final def = registry[type];
-    return Block('b${_id++}', type, {...def.defaults},
+    return Block(_newId(), type, {...def.defaults},
         {for (final s in def.slots) s: <Block>[]});
   }
 
@@ -120,7 +130,7 @@ class Workspace extends ChangeNotifier implements Turtle {
   /// Leave a block loose on the canvas. Loose stacks do not run.
   void float(Block block, double x, double y) {
     final loose = block.type != stackType && isStatement(block)
-        ? Block('b${_id++}', stackType, const {}, {
+        ? Block(_newId(), stackType, const {}, {
             'body': [block.place(null)]
           })
         : block;
@@ -150,33 +160,113 @@ class Workspace extends ChangeNotifier implements Turtle {
               : b),
       edit: '$id.$key');
 
-  String encode() => jsonEncode(
-      {'version': 1, 'blocks': [for (final b in blocks) b.toJson()]});
+  String encode() => jsonEncode({
+        'format': 'anyam.workspace',
+        'version': workspaceSchemaVersion,
+        'blocks': [for (final b in blocks) b.toJson()]
+      });
 
-  Block _decode(dynamic j) {
-    if (j['type'] == stackType) {
-      return Block('b${_id++}', stackType, const {}, {
-        'body': [for (final c in j['slots']['body'] as List) _decode(c)]
-      }).place(_point(j['at']));
+  Block _decode(dynamic json, Set<String> seenIds, {required bool requireIds}) {
+    if (json is! Map) {
+      throw const FormatException('A block must be a JSON object.');
     }
-    final b = create(j['type'] as String);
-    return b.copyWith(values: {
-      ...b.values,
-      ...Map<String, String>.from(j['values'] as Map)
-    }, inputs: {
-      for (final e in (j['inputs'] as Map? ?? {}).entries)
-        e.key as String: _decode(e.value)
-    }, slots: {
-      for (final s in b.slots.keys)
-        s: [for (final c in j['slots'][s] as List) _decode(c)]
-    }).place(_point(j['at']));
+    final type = json['type'];
+    if (type is! String) {
+      throw const FormatException('A block is missing its type.');
+    }
+    final rawId = json['id'];
+    if (requireIds && (rawId is! String || rawId.isEmpty)) {
+      throw const FormatException('A version 2 block is missing its id.');
+    }
+    final id = rawId is String && rawId.isNotEmpty ? rawId : _newId();
+    if (!seenIds.add(id)) throw FormatException('Duplicate block id "$id".');
+    _reserveId(id);
+
+    final rawValues = json['values'];
+    if (rawValues != null && rawValues is! Map) {
+      throw const FormatException('Block values must be an object.');
+    }
+    final values = <String, String>{
+      if (rawValues is Map)
+        for (final e in rawValues.entries)
+          if (e.key is String && e.value is String)
+            e.key as String: e.value as String
+    };
+    final rawInputs = json['inputs'];
+    if (rawInputs != null && rawInputs is! Map) {
+      throw const FormatException('Block inputs must be an object.');
+    }
+    final inputs = <String, Block>{
+      if (rawInputs is Map)
+        for (final e in rawInputs.entries)
+          if (e.key is String)
+            e.key as String: _decode(e.value, seenIds, requireIds: requireIds)
+    };
+    final rawSlots = json['slots'];
+    if (rawSlots != null && rawSlots is! Map) {
+      throw const FormatException('Block slots must be an object.');
+    }
+    final slots = <String, List<Block>>{};
+    if (rawSlots is Map) {
+      for (final e in rawSlots.entries) {
+        if (e.key is! String || e.value is! List) {
+          throw const FormatException('Each block slot must be a list.');
+        }
+        slots[e.key as String] = [
+          for (final child in e.value as List)
+            _decode(child, seenIds, requireIds: requireIds)
+        ];
+      }
+    }
+
+    if (type != stackType) {
+      final def = registry[type];
+      for (final slot in def.slots) {
+        slots.putIfAbsent(slot, () => <Block>[]);
+      }
+      return Block(id, type, {...def.defaults, ...values}, slots, inputs,
+          _point(json['at']));
+    }
+    return Block(id, stackType, values, slots, inputs, _point(json['at']));
+  }
+
+  List<Block> _readProject(String raw) {
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) {
+      throw const FormatException('Project data must be a JSON object.');
+    }
+    final format = decoded['format'];
+    if (format != null && format != 'anyam.workspace') {
+      throw FormatException('Unsupported project format "$format".');
+    }
+    final version = decoded['version'];
+    if (version is! int) {
+      throw const FormatException('Project is missing its schema version.');
+    }
+    if (version < 1 || version > workspaceSchemaVersion) {
+      throw FormatException('Unsupported workspace schema version $version.');
+    }
+    final rawBlocks = decoded['blocks'];
+    if (rawBlocks is! List) {
+      throw const FormatException('Project blocks must be a list.');
+    }
+    final ids = <String>{};
+    return [
+      for (final block in rawBlocks)
+        _decode(block, ids, requireIds: version >= 2)
+    ];
   }
 
   void open(String raw) {
     try {
-      _commit([for (final j in jsonDecode(raw)['blocks'] as List) _decode(j)]);
+      final decoded = _readProject(raw);
+      _commit(decoded);
       error = null;
       revision++;
+    } on FormatException catch (e) {
+      error = e.message;
+    } on CompileError catch (e) {
+      error = e.message;
     } catch (_) {
       error = 'The saved project could not be opened.';
     }
