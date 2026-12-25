@@ -1,12 +1,20 @@
 # Anyam
 
-    cd apps/anyam_app
-    flutter create . --platforms=web,android && rm test/widget_test.dart
-    flutter pub get && flutter test && flutter run -d chrome
+Anyam is a visual programming environment built with Dart and Flutter. It combines a block-based editor, a language core and intermediate representation, an interpreter, code generation, and modular extensions.
 
-- `packages/anyam_core`: IR, registry, compiler, interpreter, extension contract (pure Dart)
-- `packages/anyam_codegen`: Mustache targets (pure Dart)
-- `packages/anyam_design_system`: tokens, shapes, block widgets
-- `packages/anyam_editor`: workspace state and drag and drop
-- `extensions/*`: motion, control, math, variables
-- `apps/anyam_app`: composes everything
+## Repository
+
+- `apps/` — runnable applications
+- `packages/` — reusable core, editor, design system, code generation, and lessons
+- `extensions/` — built-in language extensions
+
+## Documentation
+
+- [Documentation index](docs/README.md)
+- [Architecture](docs/architecture.md)
+- [Language Specification v1 (draft)](docs/language-spec-v1.md)
+- [Extension model](docs/extensions.md)
+- [Roadmap](ROADMAP.md)
+- [Contributor/agent guide](AGENTS.md)
+
+The architecture and language specification documents distinguish current implementation from proposed contracts. Proposed items are design direction, not claims of existing functionality.
