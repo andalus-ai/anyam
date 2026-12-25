@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:anyam_design_system/anyam_design_system.dart';
 import 'package:anyam_editor/anyam_editor.dart';
 

@@ -1,8 +1,23 @@
 import 'ir.dart';
 /// Block registry, workspace model and compiler (workspace -> IR).
 
+abstract interface class Turtle {
+  void move(num steps);
+  void turn(num degrees);
+  void say(String text);
+}
+
+/// What a new instruction does, live and in each exported language.
+class Op {
+  const Op(this.run, this.templates);
+  final void Function(Turtle, Map<String, num>) run;
+  final Map<String, String> templates;
+}
+
 class Block {
-  Block(this.id, this.type, this.values, [this.slots = const {}, this.inputs = const {}]);
+  Block(this.id, this.type, this.values, [this.slots = const {}, this.inputs = const {}, this.at]);
+  final (double, double)? at; // set when loose on the canvas
+  Block place((double, double)? to) => Block(id, type, values, slots, inputs, to);
   final Map<String, Block> inputs; // plugged value blocks
   final String id, type;
   final Map<String, String> values;
@@ -10,6 +25,7 @@ class Block {
   Map<String, Object> toJson() => {
         'type': type,
         'values': values,
+        if (at != null) 'at': [at!.$1, at!.$2],
         'inputs': {for (final e in inputs.entries) e.key: e.value.toJson()},
         'slots': {
           for (final e in slots.entries)
@@ -19,7 +35,7 @@ class Block {
   Block copyWith({Map<String, String>? values, Map<String, List<Block>>? slots,
           Map<String, Block>? inputs}) =>
       Block(id, type, values ?? this.values, slots ?? this.slots,
-          inputs ?? this.inputs);
+          inputs ?? this.inputs, at);
 }
 
 class CompileError implements Exception {
@@ -88,6 +104,7 @@ class BlockDef {
 
 class BlockRegistry {
   final _defs = <String, BlockDef>{};
+  final ops = <String, Op>{};
   void register(BlockDef d) {
     if (_defs.containsKey(d.type)) throw StateError('Duplicate ${d.type}');
     _defs[d.type] = d;
@@ -97,6 +114,9 @@ class BlockRegistry {
       _defs[type] ?? (throw CompileError('Unknown block: $type'));
   Iterable<BlockDef> get all => _defs.values;
 
-  Program compile(List<Block> blocks) => Program(Scope(this).lower(blocks));
+  Program compile(List<Block> blocks) => Program(Scope(this).lower([
+        for (final b in blocks)
+          if (b.at == null) b
+      ]));
 }
 

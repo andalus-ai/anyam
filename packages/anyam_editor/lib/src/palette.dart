@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:anyam_core/anyam_core.dart';
 import 'workspace.dart';
@@ -16,7 +16,9 @@ class Palette extends ConsumerWidget {
           for (final d in ws.registry.all)
             Draggable<Block>(
               data: ws.create(d.type),
-              feedback: Chip(label: Text(d.label)),
+              feedback: Material(
+                type: MaterialType.transparency,
+                child: Chip(label: Text(d.label))),
               child: FilledButton(
                 style: FilledButton.styleFrom(
                     backgroundColor: Color(d.color)),

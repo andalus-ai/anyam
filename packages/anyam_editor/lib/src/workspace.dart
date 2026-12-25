@@ -1,6 +1,6 @@
 import 'dart:convert';
 import 'dart:math';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:anyam_core/anyam_core.dart';
@@ -48,7 +48,10 @@ class Workspace extends ChangeNotifier implements Turtle {
     if (edit == null || edit != _lastEdit) _undo.add(blocks);
     _lastEdit = edit;
     _redo.clear();
-    blocks = next;
+    blocks = [
+      ...next.where((b) => b.at == null),
+      ...next.where((b) => b.at != null)
+    ];
     notifyListeners();
   }
 
@@ -76,7 +79,7 @@ class Workspace extends ChangeNotifier implements Turtle {
       final old = list.indexWhere((b) => b.id == block.id);
       final out = _map(list, (b) => b.id == block.id ? null : b);
       final at = old >= 0 && old < index ? index - 1 : index;
-      return out..insert(min(at, out.length), block);
+      return out..insert(min(at, out.length), block.place(null));
     }
 
     List<Block> walk(List<Block> list) => [
@@ -99,9 +102,15 @@ class Workspace extends ChangeNotifier implements Turtle {
     _commit(_map(
         rest,
         (b) => b.id == parent
-            ? b.copyWith(inputs: {...b.inputs, key: block})
+            ? b.copyWith(inputs: {...b.inputs, key: block.place(null)})
             : b));
   }
+
+  /// Leave a block loose on the canvas. Loose blocks do not run.
+  void float(Block block, double x, double y) => _commit([
+        ..._map(blocks, (b) => b.id == block.id ? null : b),
+        block.place((x, y)),
+      ]);
 
   void edit(String id, String key, String value) => _commit(
       _map(
@@ -125,7 +134,9 @@ class Workspace extends ChangeNotifier implements Turtle {
     }, slots: {
       for (final s in b.slots.keys)
         s: [for (final c in j['slots'][s] as List) _decode(c)]
-    });
+    }).place(j['at'] == null
+        ? null
+        : ((j['at'][0] as num).toDouble(), (j['at'][1] as num).toDouble()));
   }
 
   void open(String raw) {
@@ -160,6 +171,10 @@ class Workspace extends ChangeNotifier implements Turtle {
     pos = next;
   }
 
+  final said = <String>[];
+  @override
+  void say(String text) => said.add(text);
+
   @override
   void turn(num d) => heading += d;
 
@@ -168,6 +183,7 @@ class Workspace extends ChangeNotifier implements Turtle {
   Future<void> run() async {
     error = null;
     lines.clear();
+    said.clear();
     pos = Offset.zero;
     heading = 0;
     _stop = false;
@@ -179,7 +195,7 @@ class Workspace extends ChangeNotifier implements Turtle {
         notifyListeners();
         await Future.delayed(const Duration(milliseconds: 120));
         return !_stop;
-      }).run(program.body);
+      }, registry.ops).run(program.body);
     } on CompileError catch (e) {
       error = e.message;
     }

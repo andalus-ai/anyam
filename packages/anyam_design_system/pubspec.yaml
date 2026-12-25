@@ -4,3 +4,4 @@ environment:
   sdk: ^3.4.0
 dependencies:
   flutter: {sdk: flutter}
+  material_ui: ^1.0.0

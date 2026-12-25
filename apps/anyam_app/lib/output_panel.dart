@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:anyam_core/anyam_core.dart';
 import 'package:anyam_codegen/anyam_codegen.dart';
@@ -12,7 +12,7 @@ class OutputPanel extends ConsumerWidget {
     final ws = ref.watch(workspace);
     String code;
     try {
-      code = generate(ws.registry.compile(ws.blocks), ws.language);
+      code = generate(ws.registry.compile(ws.blocks), ws.language, ws.registry.ops);
     } on CompileError catch (e) {
       code = e.message;
     }
@@ -20,6 +20,7 @@ class OutputPanel extends ConsumerWidget {
       Expanded(
           child: CustomPaint(painter: Stage(ws), child: const SizedBox.expand())),
       if (ws.error != null) Text(ws.error!),
+      if (ws.said.isNotEmpty) Text('Said: ${ws.said.last}'),
       SegmentedButton<String>(
         segments: [
           for (final l in [...targets.keys, 'IR'])

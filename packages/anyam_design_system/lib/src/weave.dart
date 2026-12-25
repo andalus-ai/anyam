@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Woven backdrop for the workspace ("anyam" means to weave).
 class Weave extends CustomPainter {

@@ -1,12 +1,9 @@
 import 'ir.dart';
-
-abstract interface class Turtle {
-  void move(num steps);
-  void turn(num degrees);
-}
+import 'language.dart';
 
 class Interpreter {
-  Interpreter(this.turtle, this.onStep);
+  Interpreter(this.turtle, this.onStep, [this.ops = const {}]);
+  final Map<String, Op> ops;
   final Turtle turtle;
   /// Highlights a block and waits. Return false to stop.
   final Future<bool> Function(String blockId) onStep;
@@ -39,6 +36,9 @@ class Interpreter {
           final a = _eval(c.left), b = _eval(c.right);
           final yes = switch (c.op) { '<' => a < b, '>' => a > b, _ => a == b };
           if (!await run(yes ? s.then : s.orElse)) return false;
+        case Custom():
+          ops[s.op]!.run(turtle,
+              {for (final e in s.args.entries) e.key: _eval(e.value)});
         case Repeat():
           final n = _eval(s.count).toInt();
           for (var i = 0; i < n; i++) {

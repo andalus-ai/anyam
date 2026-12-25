@@ -4,10 +4,12 @@ environment:
   sdk: ^3.4.0
 dependencies:
   flutter: {sdk: flutter}
+  material_ui: ^1.0.0
   anyam_core: {path: ../../packages/anyam_core}
   anyam_codegen: {path: ../../packages/anyam_codegen}
   anyam_design_system: {path: ../../packages/anyam_design_system}
   anyam_editor: {path: ../../packages/anyam_editor}
+  anyam_extension_looks: {path: ../../extensions/anyam_extension_looks}
   anyam_extension_motion: {path: ../../extensions/anyam_extension_motion}
   anyam_extension_control: {path: ../../extensions/anyam_extension_control}
   anyam_extension_math: {path: ../../extensions/anyam_extension_math}

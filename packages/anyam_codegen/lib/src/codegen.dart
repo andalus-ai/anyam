@@ -13,7 +13,8 @@ final targets = <String, Target>{
   'Dart': dartTarget,
 };
 
-String generate(Program program, String language) {
+String generate(Program program, String language,
+    [Map<String, Op> ops = const {}]) {
   if (language == 'IR') {
     return const JsonEncoder.withIndent('  ').convert(program.toJson());
   }
@@ -56,6 +57,11 @@ String generate(Program program, String language) {
               out += '\n${fill('else', {'body': branch(s.orElse)})}';
             }
             return out;
+          case Custom():
+            final template = ops[s.op]?.templates[language] ??
+                (throw CompileError('"${s.op}" cannot export to $language.'));
+            return Template(template, htmlEscapeValues: false).renderString(
+                {for (final e in s.args.entries) e.key: value(e.value)});
           case Repeat():
             var inner = block(s.body, depth + 1);
             if (inner.isEmpty) inner = target.emptyBody;

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:anyam_core/anyam_core.dart';
 import 'package:anyam_design_system/anyam_design_system.dart';
@@ -56,7 +56,9 @@ class BlockView extends ConsumerWidget {
           ]);
     return Draggable<Block>(
       data: block,
-      feedback: Chip(label: Text(block.type)),
+      feedback: Material(
+                type: MaterialType.transparency,
+                child: Chip(label: Text(block.type))),
       childWhenDragging: Opacity(opacity: .4, child: view),
       child: view,
     );

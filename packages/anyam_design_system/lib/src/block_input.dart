@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Text field, or dropdown when [options] is given.
 class BlockInput extends StatelessWidget {

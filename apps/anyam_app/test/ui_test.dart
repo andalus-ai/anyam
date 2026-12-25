@@ -1,0 +1,47 @@
+import 'package:anyam_app/extensions.dart';
+import 'package:anyam_app/home_page.dart';
+import 'package:anyam_app/main.dart';
+import 'package:anyam_editor/anyam_editor.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  Future<Workspace> pump(WidgetTester t, Size size) async {
+    t.view.physicalSize = size;
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(AnyamApp(appRegistry()));
+    return ProviderScope.containerOf(t.element(find.byType(HomePage)))
+        .read(workspace);
+  }
+
+  for (final size in const [Size(1200, 800), Size(420, 800)]) {
+    testWidgets('lays out at $size', (t) async {
+      final ws = await pump(t, size);
+      ws.drop(ws.create('if'), index: 0);
+      ws.plug(ws.create('compare'), ws.blocks.first.id, 'condition');
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    });
+  }
+
+  testWidgets('drag snaps into the script or floats', (t) async {
+    final ws = await pump(t, const Size(1200, 800));
+    Future<void> drag(String label, Offset to) async {
+      final g = await t.startGesture(t.getCenter(find.text(label)));
+      await t.pump();
+      await g.moveTo(to);
+      await t.pump();
+      await g.up();
+      await t.pumpAndSettle();
+    }
+
+    await drag(
+        'move', t.getCenter(find.byKey(const ValueKey('gap-null-body-0'))));
+    expect(ws.blocks.single.at, isNull);
+    await drag('turn', const Offset(500, 500));
+    expect(ws.blocks.last.at, isNotNull);
+    expect(ws.registry.compile(ws.blocks).body, hasLength(1));
+  });
+}

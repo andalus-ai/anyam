@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Shape registry: appearance only. Register a path to add a shape.
 final shapes = <String, Path Function(Size)>{

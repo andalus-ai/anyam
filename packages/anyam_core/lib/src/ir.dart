@@ -96,3 +96,15 @@ class If extends Stmt {
         'else': [for (final s in orElse) s.toJson()],
       };
 }
+
+/// An instruction defined by an extension. See [BlockRegistry.ops].
+class Custom extends Stmt {
+  Custom(super.blockId, this.op, this.args);
+  final String op;
+  final Map<String, Expr> args;
+  @override
+  toJson() => {
+        'type': op,
+        'args': {for (final e in args.entries) e.key: e.value.toJson()},
+      };
+}
