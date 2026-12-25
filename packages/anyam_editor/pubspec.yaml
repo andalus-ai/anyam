@@ -1,0 +1,10 @@
+name: anyam_editor
+publish_to: none
+environment:
+  sdk: ^3.4.0
+dependencies:
+  flutter: {sdk: flutter}
+  anyam_core: {path: ../anyam_core}
+  anyam_design_system: {path: ../anyam_design_system}
+  flutter_riverpod: ^2.6.1
+  shared_preferences: ^2.3.0

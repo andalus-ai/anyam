@@ -1,0 +1,13 @@
+name: ci
+on: [push, pull_request]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: apps/anyam_app}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable}
+      - run: flutter create . --platforms=web && rm test/widget_test.dart
+      - run: flutter pub get && flutter analyze && flutter test
+      - run: flutter build web

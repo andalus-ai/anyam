@@ -1,0 +1,6 @@
+name: anyam_extension_control
+publish_to: none
+environment:
+  sdk: ^3.4.0
+dependencies:
+  anyam_core: {path: ../../packages/anyam_core}

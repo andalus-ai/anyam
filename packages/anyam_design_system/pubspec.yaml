@@ -1,0 +1,6 @@
+name: anyam_design_system
+publish_to: none
+environment:
+  sdk: ^3.4.0
+dependencies:
+  flutter: {sdk: flutter}

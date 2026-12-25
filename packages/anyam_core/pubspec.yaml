@@ -1,0 +1,5 @@
+name: anyam_core
+publish_to: none
+environment:
+  sdk: ^3.4.0
+dependencies:

@@ -1,0 +1,19 @@
+name: anyam_app
+publish_to: none
+environment:
+  sdk: ^3.4.0
+dependencies:
+  flutter: {sdk: flutter}
+  anyam_core: {path: ../../packages/anyam_core}
+  anyam_codegen: {path: ../../packages/anyam_codegen}
+  anyam_design_system: {path: ../../packages/anyam_design_system}
+  anyam_editor: {path: ../../packages/anyam_editor}
+  anyam_extension_motion: {path: ../../extensions/anyam_extension_motion}
+  anyam_extension_control: {path: ../../extensions/anyam_extension_control}
+  anyam_extension_math: {path: ../../extensions/anyam_extension_math}
+  anyam_extension_variables: {path: ../../extensions/anyam_extension_variables}
+  flutter_riverpod: ^2.6.1
+dev_dependencies:
+  flutter_test: {sdk: flutter}
+flutter:
+  uses-material-design: true
