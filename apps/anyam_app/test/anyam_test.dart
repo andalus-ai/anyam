@@ -147,4 +147,21 @@ void main() {
     expect(interpreter.trace.map((event) => event.step), [1, 2]);
   });
 
+  test('workspace enforces connector compatibility outside drag gestures', () {
+    final ws = Workspace(registry);
+    final move = ws.create('move');
+    final conditional = ws.create('if');
+    final comparison = ws.create('compare');
+    ws.drop(move, index: 0);
+    ws.drop(conditional, index: 1);
+
+    expect(ws.canPlug(comparison, move.id, 'steps'), isFalse);
+    ws.plug(comparison, move.id, 'steps');
+    expect(ws.blocks.first.inputs, isEmpty);
+
+    expect(ws.canPlug(comparison, conditional.id, 'condition'), isTrue);
+    ws.plug(comparison, conditional.id, 'condition');
+    expect(ws.blocks[1].inputs['condition']?.id, comparison.id);
+  });
+
 }
