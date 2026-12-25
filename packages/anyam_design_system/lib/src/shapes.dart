@@ -1,13 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'tokens.dart';
 
-/// The visual family of a block silhouette. This is presentation metadata;
-/// it does not determine compiler behavior or connector compatibility.
 enum BlockShapeKind { statement, statementContainer, reporter, boolean }
 
 typedef BlockShapeBuilder = Path Function(Size size);
 
-/// Immutable description of one registered block silhouette.
 class BlockShape {
   const BlockShape({
     required this.id,
@@ -20,7 +17,6 @@ class BlockShape {
   final BlockShapeBuilder buildPath;
 }
 
-/// Registry for presentation-only block geometry.
 class ShapeRegistry {
   ShapeRegistry([Iterable<BlockShape> initial = const []]) {
     for (final shape in initial) {
@@ -70,11 +66,14 @@ Path _boolean(Size size) {
 Path _statement(Size size) => _outline(size, cavity: false);
 Path _container(Size size) => _outline(size, cavity: true);
 
+/// Statement outlines reserve connector depth inside [size], so the painter
+/// never draws outside its own layout bounds or relies on parent overflow.
 Path _outline(Size size, {required bool cavity}) {
   final width = size.width;
-  final height = size.height;
+  final bodyBottom = size.height - BlockGeometry.connectorDepth;
   const connector = BlockGeometry.connectorWidth;
   const depth = BlockGeometry.connectorDepth;
+  final cavityBottom = bodyBottom - BlockGeometry.cavityBottomPadding;
   final path = Path()
     ..moveTo(0, 0)
     ..lineTo(connector - 2, 0)
@@ -91,21 +90,20 @@ Path _outline(Size size, {required bool cavity}) {
       ..lineTo(40, BlockGeometry.cavityHeaderHeight + depth)
       ..lineTo(36, BlockGeometry.cavityHeaderHeight)
       ..lineTo(connector + 2, BlockGeometry.cavityHeaderHeight)
-      ..lineTo(connector + 2, height - BlockGeometry.cavityBottomPadding)
-      ..lineTo(width, height - BlockGeometry.cavityBottomPadding);
+      ..lineTo(connector + 2, cavityBottom)
+      ..lineTo(width, cavityBottom);
   }
 
   return path
-    ..lineTo(width, height)
-    ..lineTo(connector + 20, height)
-    ..lineTo(connector + 16, height + depth)
-    ..lineTo(connector + 2, height + depth)
-    ..lineTo(connector - 2, height)
-    ..lineTo(0, height)
+    ..lineTo(width, bodyBottom)
+    ..lineTo(connector + 20, bodyBottom)
+    ..lineTo(connector + 16, size.height)
+    ..lineTo(connector + 2, size.height)
+    ..lineTo(connector - 2, bodyBottom)
+    ..lineTo(0, bodyBottom)
     ..close();
 }
 
-/// Default shape definitions shared by the built-in blocks.
 final shapeRegistry = ShapeRegistry([
   BlockShape(id: 'stack', kind: BlockShapeKind.statement,
       buildPath: _statement),
@@ -117,21 +115,28 @@ final shapeRegistry = ShapeRegistry([
       buildPath: _boolean),
 ]);
 
-/// Backwards-compatible path map for existing editor integrations.
 final shapes = <String, Path Function(Size)>{
   for (final shape in shapeRegistry.all) shape.id: shape.buildPath,
 };
 
 class BlockPainter extends CustomPainter {
-  BlockPainter(this.shape, this.color, this.active);
+  BlockPainter(this.shape, this.color, this.active, {this.hovered = false});
+
   final String shape;
   final int color;
   final bool active;
+  final bool hovered;
 
   @override
   void paint(Canvas canvas, Size size) {
     final path = shapeRegistry[shape].buildPath(size);
     canvas.drawPath(path, Paint()..color = Color(color));
+    if (hovered && !active) {
+      canvas.drawPath(
+        path,
+        Paint()..color = const Color.fromARGB(26, 255, 255, 255),
+      );
+    }
     if (active) {
       canvas.drawPath(
         path,
@@ -145,5 +150,8 @@ class BlockPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(BlockPainter old) =>
-      old.active != active || old.shape != shape || old.color != color;
+      old.active != active ||
+      old.hovered != hovered ||
+      old.shape != shape ||
+      old.color != color;
 }
