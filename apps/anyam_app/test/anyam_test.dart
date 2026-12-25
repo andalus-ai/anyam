@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:anyam_app/extensions.dart';
 import 'package:anyam_codegen/anyam_codegen.dart';
 import 'package:anyam_editor/anyam_editor.dart';
@@ -24,5 +26,68 @@ void main() {
     expect(ws.blocks.map((b) => b.type), ['turn', 'move']);
     ws.undo();
     expect(ws.blocks.map((b) => b.type), ['move', 'turn']);
+  });
+
+  test('block ids survive save and reopen, including nested blocks', () {
+    final ws = Workspace(registry);
+    final repeat = ws.create('repeat');
+    final conditional = ws.create('if');
+    final comparison = ws.create('compare');
+    ws.drop(repeat, index: 0);
+    ws.drop(conditional, parent: repeat.id, index: 0);
+    ws.plug(comparison, conditional.id, 'condition');
+
+    final reopened = Workspace(registry)..open(ws.encode());
+    expect(reopened.error, isNull);
+    final restoredRepeat = reopened.blocks.single;
+    final restoredIf = restoredRepeat.slots['body']!.single;
+    final restoredCompare = restoredIf.inputs['condition']!;
+    expect(restoredRepeat.id, repeat.id);
+    expect(restoredIf.id, conditional.id);
+    expect(restoredCompare.id, comparison.id);
+    expect(reopened.create('move').id, isNot(repeat.id));
+  });
+
+  test('version 1 projects migrate and receive persistent ids', () {
+    final ws = Workspace(registry);
+    ws.open(jsonEncode({
+      'version': 1,
+      'blocks': [
+        {
+          'type': 'repeat',
+          'values': {'count': '3'},
+          'slots': {
+            'body': [
+              {'type': 'move', 'values': {'steps': '10'}}
+            ]
+          }
+        }
+      ]
+    }));
+    expect(ws.error, isNull);
+    final firstId = ws.blocks.single.id;
+    final nestedId = ws.blocks.single.slots['body']!.single.id;
+    expect(firstId, isNotEmpty);
+    expect(nestedId, isNotEmpty);
+
+    final migrated = jsonDecode(ws.encode()) as Map<String, dynamic>;
+    expect(migrated['version'], workspaceSchemaVersion);
+    expect(migrated['blocks'][0]['id'], firstId);
+    expect(migrated['blocks'][0]['slots']['body'][0]['id'], nestedId);
+
+    final reopened = Workspace(registry)..open(ws.encode());
+    expect(reopened.blocks.single.id, firstId);
+    expect(reopened.blocks.single.slots['body']!.single.id, nestedId);
+  });
+
+  test('rejects unsupported versions and duplicate block ids', () {
+    final ws = Workspace(registry);
+    ws.open('{"version":99,"blocks":[]}');
+    expect(ws.error, contains('Unsupported workspace schema version'));
+
+    ws.open('{"version":2,"blocks":['
+        '{"id":"same","type":"move","values":{}},'
+        '{"id":"same","type":"turn","values":{}}]}');
+    expect(ws.error, contains('Duplicate block id'));
   });
 }

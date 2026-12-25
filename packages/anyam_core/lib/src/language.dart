@@ -24,6 +24,7 @@ class Block {
   final Map<String, String> values;
   final Map<String, List<Block>> slots;
   Map<String, Object> toJson() => {
+        'id': id,
         'type': type,
         'values': values,
         if (at != null) 'at': [at!.$1, at!.$2],
