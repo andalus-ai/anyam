@@ -44,7 +44,8 @@ class FlutterAppTemplate {
       'className': className,
       'displayNameText': options.resolvedDisplayName,
       'displayName': jsonEncode(options.resolvedDisplayName),
-      'description': jsonEncode(options.description),
+      'description': options.description,
+      'descriptionYaml': jsonEncode(options.description),
     });
   }
 
