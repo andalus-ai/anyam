@@ -37,10 +37,19 @@ class FlutterAppTemplate {
 
   Map<String, String> generate(FlutterAppOptions options) {
     _validate(options);
+    final displayName = options.resolvedDisplayName;
+    final className = options.name
+        .split('_')
+        .map((part) => part.isEmpty
+            ? ''
+            : '${part[0].toUpperCase()}${part.substring(1)}')
+        .join();
 
     final values = <String, Object>{
       'name': options.name,
-      'displayName': jsonEncode(options.resolvedDisplayName),
+      'className': className,
+      'displayNameText': displayName,
+      'displayName': jsonEncode(displayName),
       'description': jsonEncode(options.description),
     };
 
@@ -65,6 +74,13 @@ class FlutterAppTemplate {
         options.description,
         'description',
         'Must not be empty.',
+      );
+    }
+    if (options.displayName != null && options.displayName!.trim().isEmpty) {
+      throw ArgumentError.value(
+        options.displayName,
+        'displayName',
+        'Must not be empty when supplied.',
       );
     }
   }
@@ -104,11 +120,11 @@ linter:
 import 'package:flutter/material.dart';
 
 void main() {
-  runApp(const {{name.pascalCase}}App());
+  runApp(const {{className}}App());
 }
 
-class {{name.pascalCase}}App extends StatelessWidget {
-  const {{name.pascalCase}}App({super.key});
+class {{className}}App extends StatelessWidget {
+  const {{className}}App({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -118,13 +134,13 @@ class {{name.pascalCase}}App extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.indigo),
         useMaterial3: true,
       ),
-      home: const {{name.pascalCase}}HomePage(),
+      home: const {{className}}HomePage(),
     );
   }
 }
 
-class {{name.pascalCase}}HomePage extends StatelessWidget {
-  const {{name.pascalCase}}HomePage({super.key});
+class {{className}}HomePage extends StatelessWidget {
+  const {{className}}HomePage({super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -159,7 +175,7 @@ import 'package:{{name}}/main.dart';
 
 void main() {
   testWidgets('renders the application home page', (tester) async {
-    await tester.pumpWidget(const {{name.pascalCase}}App());
+    await tester.pumpWidget(const {{className}}App());
 
     expect(find.text({{{displayName}}}), findsNWidgets(2));
     expect(find.text('Your Flutter application is ready to build.'), findsOneWidget);
@@ -167,7 +183,7 @@ void main() {
 }
 ''',
   'README.md': '''
-# {{{displayName}}}
+# {{displayNameText}}
 
 {{{description}}}
 
