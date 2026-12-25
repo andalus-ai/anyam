@@ -22,23 +22,28 @@ class BlockList extends ConsumerWidget {
       ]);
 
   Widget _gap(WidgetRef ref, int i) => DragTarget<Block>(
-        onWillAcceptWithDetails: (details) =>
-            ref.read(workspace).isStatement(details.data),
+        onWillAcceptWithDetails: (details) => ref.read(workspace).canDrop(
+          details.data,
+          parent: parent,
+          slot: slot,
+        ),
         onAcceptWithDetails: (details) => ref
             .read(workspace)
             .drop(details.data, parent: parent, slot: slot, index: i),
-        builder: (_, candidates, __) => AnimatedContainer(
+        builder: (_, candidates, rejected, ) => AnimatedContainer(
           key: ValueKey('gap-$parent-$slot-$i'),
           duration: const Duration(milliseconds: 120),
           curve: Curves.easeOut,
           width: BlockGeometry.minimumBlockWidth,
-          height: candidates.isNotEmpty
+          height: candidates.isNotEmpty || rejected.isNotEmpty
               ? BlockGeometry.activeDropGapHeight
               : BlockGeometry.dropGapHeight,
           decoration: BoxDecoration(
             color: candidates.isNotEmpty
                 ? BlockInteraction.dropTargetFill
-                : Colors.transparent,
+                : rejected.isNotEmpty
+                    ? BlockInteraction.invalidDropFill
+                    : Colors.transparent,
             borderRadius: BorderRadius.circular(4),
           ),
         ),
