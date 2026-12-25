@@ -7,6 +7,7 @@ This documentation set describes the current repository and the proposed path to
 - [Architecture](architecture.md) — package responsibilities, data flow, boundaries, and target architecture.
 - [Language Specification v1 (draft)](language-spec-v1.md) — proposed semantic and serialization contracts.
 - [Extension model](extensions.md) — current extension API and a path toward a versioned extension SDK.
+- [Flutter app generation](flutter-app-generation.md) — generate a starter Flutter project from Anyam.
 - [Roadmap](../ROADMAP.md) — staged implementation plan and acceptance criteria.
 
 ## Status language
