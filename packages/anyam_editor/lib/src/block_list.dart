@@ -30,8 +30,7 @@ class BlockList extends ConsumerWidget {
         onAcceptWithDetails: (details) => ref
             .read(workspace)
             .drop(details.data, parent: parent, slot: slot, index: i),
-        builder: (_, candidates, rejected, ) => AnimatedContainer(
-          child: SizedBox(
+        builder: (_, candidates, rejected) => SizedBox(
             key: ValueKey('gap-$parent-$slot-$i'),
             width: BlockGeometry.minimumBlockWidth,
             height: BlockGeometry.snapTargetExtent,
@@ -53,7 +52,6 @@ class BlockList extends ConsumerWidget {
                 ),
               ),
             ),
-          ),
         ),
       );
 }
