@@ -1,39 +1,33 @@
-<!--
-This README describes the package. If you publish this package to pub.dev,
-this README's contents appear on the landing page for your package.
+# Anyam block design system
 
-For information about how to write a good package README, see the guide for
-[writing package pages](https://dart.dev/tools/pub/writing-package-pages).
+Presentation primitives for the Anyam visual programming editor.
 
-For general information about developing packages, see the Dart guide for
-[creating packages](https://dart.dev/guides/libraries/create-packages)
-and the Flutter guide for
-[developing packages and plugins](https://flutter.dev/to/develop-packages).
--->
-
-TODO: Put a short description of the package here that helps potential users
-know whether this package might be useful for them.
-
-## Features
-
-TODO: List what your package can do. Maybe include images, gifs, or videos.
-
-## Getting started
-
-TODO: List prerequisites and provide or point to information on how to
-start using the package.
-
-## Usage
-
-TODO: Include short and useful examples for package users. Add longer examples
-to `/example` folder.
+## Shape registry
 
 ```dart
-const like = 'sample';
+import 'package:anyam_design_system/anyam_design_system.dart';
+
+final shape = shapeRegistry['reporter'];
+final path = shape.buildPath(const Size(120, 48));
 ```
 
-## Additional information
+The built-in registry contains four stable shape IDs:
 
-TODO: Tell users more about the package: where to find more information, how to
-contribute to the package, how to file issues, what response they can expect
-from the package authors, and more.
+| ID | Kind | Intended use |
+| --- | --- | --- |
+| `stack` | `statement` | Statement blocks joined vertically |
+| `cavity` | `statementContainer` | Control blocks with nested statement bodies |
+| `reporter` | `reporter` | Value-producing blocks |
+| `boolean` | `boolean` | Boolean condition blocks |
+
+Register additional shapes by creating a `BlockShape` and passing it to
+`ShapeRegistry.register`. Duplicate or empty IDs are rejected. Geometry is
+presentation-only: connector compatibility and compiler semantics remain in
+`anyam_core`.
+
+The legacy `shapes` map remains exported for existing integrations. New code
+should use `shapeRegistry` so it can inspect shape metadata as well as build
+paths.
+
+SVG source assets live in `assets/blocks/shapes`; block glyphs live in
+`assets/blocks/icons`. Keep asset IDs aligned with registry IDs.
