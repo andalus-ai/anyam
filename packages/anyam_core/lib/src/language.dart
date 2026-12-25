@@ -45,9 +45,20 @@ class Block {
           inputs ?? this.inputs, at);
 }
 
-class CompileError implements Exception {
-  CompileError(this.message);
+class CompileDiagnostic {
+  const CompileDiagnostic({required this.code, required this.message, this.blockId});
+  final String code;
   final String message;
+  final String? blockId;
+}
+
+class CompileError implements Exception {
+  CompileError(this.message, {this.code = 'compile_error', this.blockId});
+  final String message;
+  final String code;
+  final String? blockId;
+  CompileDiagnostic get diagnostic => CompileDiagnostic(
+      code: code, message: message, blockId: blockId);
   @override
   String toString() => message;
 }
@@ -74,18 +85,53 @@ class Scope {
   }
 
   List<Stmt> lower(List<Block> blocks) =>
-      [for (final b in blocks) registry[b.type].lower(b, this) as Stmt];
+      [for (final b in blocks) _lowerStatement(b)];
+
+  Stmt _lowerStatement(Block block) {
+    try {
+      final lowered = registry[block.type].lower(block, this);
+      if (lowered is! Stmt) {
+        throw CompileError('Block is not a statement.', code: 'invalid_statement');
+      }
+      return lowered;
+    } on CompileError catch (error) {
+      if (error.blockId != null) rethrow;
+      throw CompileError(error.message, code: error.code, blockId: block.id);
+    }
+  }
+
+  Object _lowerInput(Block block) {
+    try {
+      return registry[block.type].lower(block, this);
+    } on CompileError catch (error) {
+      if (error.blockId != null) rethrow;
+      throw CompileError(error.message, code: error.code, blockId: block.id);
+    }
+  }
 
   Expr input(Block b, String key) {
     final p = b.inputs[key];
     if (p == null) return expr(b.values[key]!);
-    return registry[p.type].lower(p, this) as Expr;
+    final lowered = _lowerInput(p);
+    if (lowered is! Expr) {
+      throw CompileError('Input is not a value.', code: 'invalid_input',
+          blockId: p.id);
+    }
+    return lowered;
   }
 
   Compare condition(Block b, String key) {
-    final p = b.inputs[key] ??
-        (throw CompileError('Drop a comparison into the If block.'));
-    return registry[p.type].lower(p, this) as Compare;
+    final p = b.inputs[key];
+    if (p == null) {
+      throw CompileError('Drop a comparison into the If block.',
+          code: 'missing_condition', blockId: b.id);
+    }
+    final lowered = _lowerInput(p);
+    if (lowered is! Compare) {
+      throw CompileError('Input is not a comparison.', code: 'invalid_condition',
+          blockId: p.id);
+    }
+    return lowered;
   }
 }
 
