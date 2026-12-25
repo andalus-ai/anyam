@@ -61,7 +61,7 @@ String generate(Program program, String language,
             return out;
           case Custom():
             final template = ops[s.op]?.templates[language] ??
-                (throw CompileError('" ${s.op} " cannot export to $language.'));
+                (throw CompileError('"${s.op}" cannot export to $language.'));
             return Template(template, htmlEscapeValues: false).renderString(
                 {for (final e in s.args.entries) e.key: value(e.value)});
           case Repeat():
