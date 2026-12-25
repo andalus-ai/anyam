@@ -14,7 +14,7 @@ class TemplateRenderer {
 
   TemplateManifest loadManifest(String templateId) {
     _validateTemplateId(templateId);
-    final directory = Directory(p.join(root.path, ...templateId.split('/')));
+    final directory = Directory(p.joinAll([root.path, ...templateId.split('/')]));
     final manifestFile = File(p.join(directory.path, 'template.json'));
     if (!manifestFile.existsSync()) {
       throw FileSystemException('Template manifest was not found.', manifestFile.path);
@@ -38,7 +38,7 @@ class TemplateRenderer {
   ) {
     final manifest = loadManifest(templateId);
     manifest.validateVariables(variables);
-    final directory = Directory(p.join(root.path, ...templateId.split('/')));
+    final directory = Directory(p.joinAll([root.path, ...templateId.split('/')]));
     if (!directory.existsSync()) {
       throw ArgumentError.value(templateId, 'templateId',
           'Template directory does not exist under ${root.path}.');
