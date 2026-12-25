@@ -88,10 +88,21 @@ class Workspace extends ChangeNotifier implements Turtle {
   void remove(String id) =>
       _commit(_map(blocks, (b) => b.id == id ? null : b));
 
+  /// Whether a statement block can be inserted at this exact destination.
+  /// This is shared by drag feedback and [drop] so invalid moves never appear
+  /// as valid snap targets.
+  bool canDrop(Block block, {String? parent, String slot = 'body'}) {
+    if (!isStatement(block)) return false;
+    if (parent == null) return true;
+    if (contains(block, parent)) return false;
+    final target = _find(blocks, parent);
+    return target != null && registry[target.type].slots.contains(slot);
+  }
+
   /// Insert or move [block]. A null [parent] means the top level.
   void drop(Block block,
       {String? parent, String slot = 'body', required int index}) {
-    if (!isStatement(block)) return;
+    if (!canDrop(block, parent: parent, slot: slot)) return;
     final moving = block.type == stackType ? block.slots['body']! : [block];
     if (parent != null && contains(block, parent)) return;
     List<Block> place(List<Block> list) {
