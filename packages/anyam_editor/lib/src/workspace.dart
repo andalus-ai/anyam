@@ -311,6 +311,8 @@ class Workspace extends ChangeNotifier implements Turtle {
   Future<void> run() async {
     error = null;
     diagnostic = null;
+    runtimeDiagnostic = null;
+    runtimeTrace.clear();
     lines.clear();
     said.clear();
     state.clear();
