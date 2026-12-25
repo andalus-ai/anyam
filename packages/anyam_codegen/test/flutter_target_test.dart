@@ -1,0 +1,48 @@
+import 'package:anyam_codegen/anyam_codegen.dart';
+import 'package:anyam_core/anyam_core.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('generates a runnable Flutter painter from Anyam IR', () {
+    final program = Program([
+      Assign('set-steps', 'steps', NumLit(12), add: false),
+      Repeat('repeat-draw', NumLit(3), [
+        Move('move-forward', VarRef('steps')),
+        Turn('turn-right', NumLit(90)),
+      ]),
+      If(
+        'if-check',
+        Compare(VarRef('steps'), '>', NumLit(0)),
+        [Move('move-extra', NumLit(5))],
+        [Turn('turn-fallback', NumLit(180))],
+      ),
+    ]);
+
+    final source = generate(program, 'Flutter');
+
+    expect(source, contains("import 'package:material_ui/material_ui.dart';"));
+    expect(source, contains('class AnyamProgram extends StatelessWidget'));
+    expect(source, contains('class _AnyamTurtle extends CustomPainter'));
+    expect(source, contains('num v_steps = 0;'));
+    expect(source, contains('v_steps = 12;'));
+    expect(source, contains('for (var i0 = 0; i0 < (3).toInt(); i0++)'));
+    expect(source, contains('turtle.move(v_steps);'));
+    expect(source, contains('turtle.turn(90);'));
+    expect(source, contains('if (v_steps > 0)'));
+    expect(source, contains('turtle.move(5);'));
+    expect(source, contains('else'));
+    expect(source, contains('turtle.turn(180);'));
+    expect(source, isNot(contains("package:flutter/material.dart")));
+  });
+
+  test('rejects custom operations without a Flutter template', () {
+    final program = Program([
+      Custom('custom-1', 'extension:blink', {'speed': NumLit(2)}),
+    ]);
+
+    expect(
+      () => generate(program, 'Flutter'),
+      throwsA(isA<CompileError>()),
+    );
+  });
+}
