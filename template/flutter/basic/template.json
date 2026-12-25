@@ -1,0 +1,14 @@
+{
+  "id": "flutter/basic",
+  "name": "Flutter Basic",
+  "description": "A minimal Material 3 Flutter application.",
+  "version": "1.0.0",
+  "engine": "mustache",
+  "variables": {
+    "name": { "type": "string", "required": true },
+    "className": { "type": "string", "required": true },
+    "displayName": { "type": "string", "required": true },
+    "displayNameText": { "type": "string", "required": true },
+    "description": { "type": "string", "required": true }
+  }
+}
