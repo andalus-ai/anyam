@@ -90,6 +90,17 @@ void main() {
         '{"id":"same","type":"turn","values":{}}]}');
     expect(ws.error, contains('Duplicate block id'));
   });
+  test('compile diagnostics identify the offending block', () async {
+    final ws = Workspace(registry);
+    final set = ws.create('set');
+    ws.edit(set.id, 'name', 'not valid');
+    ws.drop(set, index: 0);
+    await ws.run();
+    expect(ws.error, contains('not a variable name'));
+    expect(ws.diagnostic?.code, 'compile_error');
+    expect(ws.diagnostic?.blockId, set.id);
+  });
+
   test('IR statements retain block ids for source mapping', () {
     final ws = Workspace(registry);
     final move = ws.create('move');
