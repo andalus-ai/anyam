@@ -97,7 +97,12 @@ Path _outline(Size size, {required bool cavity}) {
     ..close();
 }
 
+Path _hat(Size size) => Path.combine(PathOperation.union, _container(size),
+    Path()..addOval(const Rect.fromLTWH(0, -8, 80, 16)));
+
 final shapeRegistry = ShapeRegistry([
+  BlockShape(id: 'hat', kind: BlockShapeKind.statementContainer,
+      buildPath: _hat),
   BlockShape(id: 'stack', kind: BlockShapeKind.statement,
       buildPath: _statement),
   BlockShape(id: 'cavity', kind: BlockShapeKind.statementContainer,

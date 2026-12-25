@@ -19,7 +19,11 @@ class OutputPanel extends ConsumerWidget {
     }
     return Column(children: [
       Expanded(
-          child: CustomPaint(painter: Stage(ws), child: const SizedBox.expand())),
+          child: GestureDetector(
+              key: const ValueKey('stage'),
+              onTap: ws.click,
+              child: CustomPaint(
+                  painter: Stage(ws), child: const SizedBox.expand()))),
       if (ws.error != null) Text(ws.error!),
       if (ws.said.isNotEmpty) Text('Said: ${ws.said.last}'),
       DropdownButton<Challenge?>(

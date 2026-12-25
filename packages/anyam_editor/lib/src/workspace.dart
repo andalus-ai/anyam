@@ -329,6 +329,9 @@ class Workspace extends ChangeNotifier implements Turtle {
 
   void stop() => _stop = true;
 
+  Interpreter? _interpreter;
+  Program? _program;
+
   Future<void> run() async {
     error = null;
     diagnostic = null;
@@ -341,32 +344,53 @@ class Workspace extends ChangeNotifier implements Turtle {
     pos = Offset.zero;
     heading = 0;
     _stop = false;
+    _program = null;
     try {
-      final program = registry.compile(blocks);
-      running = true;
-      final interpreter = Interpreter(
-        this,
-        (id) async {
-          active = id;
-          notifyListeners();
-          await Future.delayed(const Duration(milliseconds: 120));
-          return !_stop;
-        },
-        registry.ops,
-        (event) {
-          runtimeTrace.add(event);
-        },
-      );
-      final done = await interpreter.run(program.body);
-      runtimeDiagnostic = interpreter.diagnostic;
+      _program = registry.compile(blocks);
+    } on CompileError catch (e) {
+      error = e.message;
+      diagnostic = e.diagnostic;
+      notifyListeners();
+      return;
+    }
+    _interpreter = Interpreter(this, (id) async {
+      active = id;
+      notifyListeners();
+      await Future.delayed(const Duration(milliseconds: 120));
+      return !_stop;
+    }, registry.ops, runtimeTrace.add);
+    await _execute(_program!.body);
+  }
+
+  /// Run the "when stage clicked" scripts. Ignored while a script runs.
+  Future<void> click() async {
+    final interpreter = _interpreter;
+    final body = [
+      for (final h in _program?.handlers ?? const <EventHandler>[])
+        if (h.event == 'clicked') ...h.body
+    ];
+    if (running || interpreter == null || body.isEmpty) return;
+    interpreter
+      ..stepsExecuted = 0
+      ..diagnostic = null
+      ..trace.clear();
+    runtimeTrace.clear();
+    error = null;
+    _stop = false;
+    await _execute(body);
+  }
+
+  Future<void> _execute(List<Stmt> body) async {
+    running = true;
+    notifyListeners();
+    try {
+      final done = await _interpreter!.run(body);
+      runtimeDiagnostic = _interpreter!.diagnostic;
       if (runtimeDiagnostic != null) error = runtimeDiagnostic!.message;
       final drawn = [
         for (final (a, b) in lines) ((a.dx, a.dy), (b.dx, b.dy))
       ];
       solved = done && (challenge?.matches(drawn) ?? false);
-    } on CompileError catch (e) {
-      error = e.message;
-      diagnostic = e.diagnostic;
     } catch (e) {
       error = 'Execution failed: $e';
     }
@@ -375,4 +399,3 @@ class Workspace extends ChangeNotifier implements Turtle {
     notifyListeners();
   }
 }
-

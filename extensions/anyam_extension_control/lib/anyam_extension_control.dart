@@ -3,6 +3,9 @@ import 'package:anyam_core/anyam_core.dart';
 class ControlExtension implements AnyamExtension {
   @override
   void register(BlockRegistry r) {
+    r.register(BlockDef('clicked', 'When stage clicked', 'hat', 0xFFB7791F,
+        const {}, (b, s) => EventHandler(b.id, 'clicked', s.lower(b.slots['body']!)),
+        slots: ['body']));
     r.register(BlockDef(
           'repeat',
           'Repeat {count} times',

@@ -1,4 +1,5 @@
 import 'package:anyam_app/extensions.dart';
+import 'package:anyam_codegen/anyam_codegen.dart';
 import 'package:anyam_app/home_page.dart';
 import 'package:anyam_app/main.dart';
 import 'package:anyam_editor/anyam_editor.dart';
@@ -65,6 +66,22 @@ void main() {
     ws.drop(ws.blocks.last, index: 0);
     await t.pumpAndSettle();
     expect(ws.blocks.map((b) => b.type), ['move', 'turn', 'square']);
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('clicking the stage runs its script', (t) async {
+    final ws = await pump(t, const Size(1200, 800));
+    ws.float(ws.create('clicked'), 300, 300);
+    ws.drop(ws.create('move'), parent: ws.blocks.last.id, index: 0);
+    await ws.run();
+    expect(ws.lines, isEmpty);
+    await t.tap(find.byKey(const ValueKey('stage')));
+    while (ws.running) {
+      await t.pump(const Duration(milliseconds: 150));
+    }
+    expect(ws.lines, hasLength(1));
+    expect(generate(ws.registry.compile(ws.blocks), 'Python', ws.registry.ops),
+        contains('turtle.onscreenclick(on_clicked)'));
     expect(t.takeException(), isNull);
   });
 }

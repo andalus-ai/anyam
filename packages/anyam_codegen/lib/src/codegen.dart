@@ -71,6 +71,20 @@ String generate(Program program, String language,
       }).join('\n');
 
   var body = block(program.body, 0);
+  final events = <String, List<Stmt>>{};
+  for (final h in program.handlers) {
+    events.putIfAbsent(h.event, () => []).addAll(h.body);
+  }
+  final bodies = {
+    for (final e in events.entries) e.key: block(e.value, 0)
+  };
+  for (final e in bodies.entries) {
+    var code = e.value.isEmpty ? target.emptyBody : e.value;
+    if (language == 'Python' && vars.isNotEmpty) {
+      code = 'global ${vars.map((v) => 'v_$v').join(', ')}\n$code';
+    }
+    body += '\n${fill('event', {'name': e.key, 'body': indent(code)})}';
+  }
   if (target.indentBody) body = indent(body);
   final decls = vars.map((v) => fill('decl', {'name': v})).join('\n');
   return fill('program', {'decls': decls, 'body': body});

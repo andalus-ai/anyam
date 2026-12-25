@@ -25,7 +25,7 @@ class BlockView extends ConsumerWidget {
           _input(ws, def, part.substring(1, part.length - 1))
         else
           Text('$part ', style: _white),
-      if (def.kind == 'statement')
+      if (def.kind != 'reporter' && def.kind != 'boolean')
         IconButton(
             tooltip: 'Delete block',
             icon: const Icon(Icons.close, size: 16, color: Colors.white),
@@ -39,7 +39,7 @@ class BlockView extends ConsumerWidget {
         child: slot == null
             ? null
             : BlockList(block.slots[slot]!, parent: block.id, slot: slot));
-    final view = def.kind != 'statement'
+    final view = def.kind == 'reporter' || def.kind == 'boolean'
         ? CustomPaint(
             painter: BlockPainter(def.shape, def.color, false),
             child: Padding(

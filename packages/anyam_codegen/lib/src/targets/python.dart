@@ -8,6 +8,7 @@ const pythonTarget = Target({
     'repeat': 'for i{{d}} in range(int({{n}})):\n{{body}}',
     'if': 'if {{c}}:\n{{body}}',
     'else': 'else:\n{{body}}',
+    'event': 'def on_{{name}}(x, y):\n{{body}}\n\nturtle.onscreenclick(on_{{name}})',
     'decl': 'v_{{name}} = 0',
     'program': 'import turtle\n\n{{decls}}\n{{body}}\nturtle.done()\n',
   }, '    ', emptyBody: 'pass');
