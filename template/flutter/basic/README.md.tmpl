@@ -1,0 +1,18 @@
+# {{displayNameText}}
+
+{{{description}}}
+
+## Create platform runners
+
+The Anyam template generates app source and package configuration. Use the
+installed Flutter SDK to create current platform runner directories:
+
+```sh
+flutter create --empty --project-name {{name}} .
+flutter pub get
+flutter test
+flutter run
+```
+
+Platform runner directories (Android, iOS, web, desktop) are intentionally
+created by the Flutter SDK so they match the installed toolchain.
