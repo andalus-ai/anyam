@@ -32,6 +32,12 @@ void main() {
     expect(source, contains('class AnyamRuntime'));
     expect(source, contains('class AnyamExecutionController extends ChangeNotifier'));
     expect(source, contains('enum AnyamExecutionStatus'));
+    expect(source, contains('class AnyamRuntimeDiagnostic'));
+    expect(source, contains('static const int maxSteps = 5000;'));
+    expect(source, contains("code: 'step_limit_exceeded'"));
+    expect(source, contains("code: 'runtime_error'"));
+    expect(source, contains('controller.diagnostic!.message'));
+    expect(source, contains('AnyamExecutionStatus.failed'));
     expect(source, contains("child: const Text('Run')"));
     expect(source, contains("child: const Text('Pause')"));
     expect(source, contains("child: const Text('Resume')"));
