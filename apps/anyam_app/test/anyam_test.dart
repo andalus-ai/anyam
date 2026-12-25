@@ -1,6 +1,6 @@
 import 'dart:convert';
 
-import 'package:anyam_app/extensions.dart';
+import 'package:anyam_app/extensions.dart';\nimport 'package:anyam_core/anyam_core.dart';
 import 'package:anyam_codegen/anyam_codegen.dart';
 import 'package:anyam_editor/anyam_editor.dart';
 import 'package:flutter_test/flutter_test.dart';

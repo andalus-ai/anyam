@@ -20,7 +20,7 @@ class Workspace extends ChangeNotifier implements Turtle {
   Offset pos = Offset.zero;
   double heading = 0;
   String? active, error;
-  CompileDiagnostic? diagnostic;
+  CompileDiagnostic? diagnostic;\n  RuntimeDiagnostic? runtimeDiagnostic;\n  final runtimeTrace = <RuntimeTraceEvent>[];
   String language = 'Python';
   bool running = false, _stop = false;
   var _id = 0, revision = 0;
@@ -319,12 +319,22 @@ class Workspace extends ChangeNotifier implements Turtle {
     try {
       final program = registry.compile(blocks);
       running = true;
-      final done = await Interpreter(this, (id) async {
-        active = id;
-        notifyListeners();
-        await Future.delayed(const Duration(milliseconds: 120));
-        return !_stop;
-      }, registry.ops).run(program.body);
+      final interpreter = Interpreter(
+        this,
+        (id) async {
+          active = id;
+          notifyListeners();
+          await Future.delayed(const Duration(milliseconds: 120));
+          return !_stop;
+        },
+        registry.ops,
+        (event) {
+          runtimeTrace.add(event);
+        },
+      );
+      final done = await interpreter.run(program.body);
+      runtimeDiagnostic = interpreter.diagnostic;
+      if (runtimeDiagnostic != null) error = runtimeDiagnostic!.message;
       final drawn = [
         for (final (a, b) in lines) ((a.dx, a.dy), (b.dx, b.dy))
       ];
@@ -332,6 +342,8 @@ class Workspace extends ChangeNotifier implements Turtle {
     } on CompileError catch (e) {
       error = e.message;
       diagnostic = e.diagnostic;
+    } catch (e) {
+      error = 'Execution failed: $e';
     }
     running = false;
     active = null;
