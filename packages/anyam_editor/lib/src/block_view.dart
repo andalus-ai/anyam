@@ -62,7 +62,10 @@ class BlockView extends ConsumerWidget {
       feedback: Material(
           type: MaterialType.transparency,
           child: Chip(label: Text(block.type))),
-      childWhenDragging: Opacity(opacity: .4, child: view),
+      childWhenDragging: Opacity(
+        opacity: BlockInteraction.disabledOpacity,
+        child: view,
+      ),
       child: view,
     );
   }
