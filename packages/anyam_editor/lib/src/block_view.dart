@@ -131,6 +131,9 @@ class BlockView extends ConsumerWidget {
 
     return Draggable<Block>(
       data: block,
+      // Keep the grabbed point under the pointer instead of jumping the
+      // preview's center to the cursor when dragging begins.
+      dragAnchorStrategy: pointerDragAnchorStrategy,
       feedback: Material(
         type: MaterialType.transparency,
         child: Opacity(opacity: 0.92, child: preview),

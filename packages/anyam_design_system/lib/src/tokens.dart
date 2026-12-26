@@ -57,6 +57,12 @@ class BlockGeometry {
   static const minimumBlockWidth = 160.0;
   static const dropGapHeight = 8.0;
   static const activeDropGapHeight = 32.0;
+  /// Full hit area for an insertion point; the visible marker stays smaller.
+  static const snapTargetExtent = 16.0;
+  static const snapIndicatorHeight = 4.0;
+  static const activeSnapIndicatorHeight = 12.0;
+  /// Extra hit area around value sockets.
+  static const socketHitSlop = 8.0;
 }
 
 class BlockInteraction {

@@ -21,6 +21,7 @@ class Socket extends StatelessWidget {
         onAcceptWithDetails: (details) => onDrop(details.data),
         builder: (_, candidates, rejected) => Container(
           margin: const EdgeInsets.only(right: BlockGeometry.socketGap),
+          padding: const EdgeInsets.all(BlockGeometry.socketHitSlop),
           foregroundDecoration: candidates.isEmpty && rejected.isEmpty
               ? null
               : BoxDecoration(
