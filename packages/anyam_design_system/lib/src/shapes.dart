@@ -90,13 +90,13 @@ Path _outline(Size size, {required bool cavity}) {
 
   if (cavity) {
     path
-      ..lineTo(width, BlockGeometry.cavityHeaderHeight)
-      ..lineTo(58, BlockGeometry.cavityHeaderHeight)
-      ..lineTo(54, BlockGeometry.cavityHeaderHeight + depth)
-      ..lineTo(40, BlockGeometry.cavityHeaderHeight + depth)
-      ..lineTo(36, BlockGeometry.cavityHeaderHeight)
-      ..lineTo(connector + 2, BlockGeometry.cavityHeaderHeight)
-      ..lineTo(connector + 2, cavityBottom)
+      ..lineTo(width, m.headerHeight)
+      ..lineTo(m.cavityNotchStart, m.headerHeight)
+      ..lineTo(m.cavityNotchOuter, m.headerHeight + m.notchDepth)
+      ..lineTo(m.cavityNotchInner, m.headerHeight + m.notchDepth)
+      ..lineTo(m.cavityNotchEnd, m.headerHeight)
+      ..lineTo(m.cavityContentInset - 2, m.headerHeight)
+      ..lineTo(m.cavityContentInset - 2, cavityBottom)
       ..lineTo(width, cavityBottom);
   }
 
@@ -170,3 +170,4 @@ class BlockPainter extends CustomPainter {
       old.shape != shape ||
       old.color != color;
 }
+
