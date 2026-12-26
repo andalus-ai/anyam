@@ -55,8 +55,7 @@ class _BlockSurfaceState extends State<BlockSurface> {
             child: widget.header,
           );
 
-    // Statement paths include their bottom connector within this reserved
-    // space. This prevents connector clipping in lists and nested cavities.
+    // Reserve the connector inside the painted bounds to avoid clipping.
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
@@ -74,27 +73,6 @@ class _BlockSurfaceState extends State<BlockSurface> {
           child: content,
         ),
       ),
-  Widget build(BuildContext context) {
-    const metrics = BlockLayoutMetrics.standard;
-    return CustomPaint(
-      painter: BlockPainter(shape, color, active),
-      child: child == null
-          ? SizedBox(height: metrics.headerHeight, child: header)
-          : IntrinsicWidth(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  SizedBox(height: metrics.headerHeight, child: header),
-                  Padding(
-                    padding: EdgeInsets.only(
-                      left: metrics.cavityContentInset,
-                    ),
-                    child: child,
-                  ),
-                  SizedBox(height: metrics.cavityBottomSpacing),
-                ],
-              ),
-            ),
     );
   }
 }

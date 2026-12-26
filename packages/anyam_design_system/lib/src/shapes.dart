@@ -110,26 +110,6 @@ Path _outline(Size size, {required bool cavity}) {
     ..close();
 }
 
-      ..lineTo(width, m.headerHeight)
-      ..lineTo(m.cavityNotchStart, m.headerHeight)
-      ..lineTo(m.cavityNotchOuter, m.headerHeight + m.notchDepth)
-      ..lineTo(m.cavityNotchInner, m.headerHeight + m.notchDepth)
-      ..lineTo(m.cavityNotchEnd, m.headerHeight)
-      ..lineTo(m.cavityContentInset - 2, m.headerHeight)
-      ..lineTo(m.cavityContentInset - 2, height - m.cavityBottomSpacing)
-      ..lineTo(width, height - m.cavityBottomSpacing);
-  }
-
-  return path
-    ..lineTo(width, height)
-    ..lineTo(m.topNotchEnd, height)
-    ..lineTo(m.topNotchInner, height + m.notchDepth)
-    ..lineTo(m.topNotchOuter, height + m.notchDepth)
-    ..lineTo(m.topNotchStart, height)
-    ..lineTo(0, height)
-    ..close();
-}
-
 Path _hat(Size size) => Path.combine(PathOperation.union, _container(size),
     Path()..addOval(const Rect.fromLTWH(0, -8, 80, 16)));
 
