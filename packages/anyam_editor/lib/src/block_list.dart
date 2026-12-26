@@ -5,6 +5,63 @@ import 'package:anyam_design_system/anyam_design_system.dart';
 import 'workspace.dart';
 import 'block_view.dart';
 
+/// A statement insertion target with a stable hit area and visual preview.
+class BlockDropIndicator<T extends Object> extends StatelessWidget {
+  const BlockDropIndicator({
+    super.key,
+    required this.targetKey,
+    required this.accepts,
+    required this.onAccept,
+    required this.height,
+    this.width = 160,
+  });
+
+  /// Identifies this insertion position in a list.
+  final Key targetKey;
+  final bool Function(T value) accepts;
+  final ValueChanged<T> onAccept;
+  final double height;
+  final double width;
+
+  @override
+  Widget build(BuildContext context) => DragTarget<T>(
+        onWillAcceptWithDetails: (details) => accepts(details.data),
+        onAcceptWithDetails: (details) => onAccept(details.data),
+        builder: (context, candidates, rejected) {
+          final active = candidates.isNotEmpty;
+          return SizedBox(
+            key: targetKey,
+            width: width,
+            // Keep the hit region the same size while hovering. Expanding it
+            // would move neighbouring gaps and make the target jump under
+            // the pointer during a drag.
+            height: height,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 120),
+              margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: active ? const Color(0x22FFC53D) : Colors.transparent,
+                borderRadius: BorderRadius.circular(6),
+              ),
+              alignment: Alignment.center,
+              child: AnimatedContainer(
+                key: active
+                    ? const ValueKey('block-drop-indicator-active')
+                    : const ValueKey('block-drop-indicator-idle'),
+                duration: const Duration(milliseconds: 120),
+                width: active ? width - 24 : 0,
+                height: active ? 4 : 2,
+                decoration: BoxDecoration(
+                  color: active ? const Color(0xFFFFC53D) : Colors.transparent,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+          );
+        },
+      );
+}
+
 class BlockList extends ConsumerWidget {
   const BlockList(this.blocks, {super.key, this.parent, this.slot = 'body'});
   final List<Block> blocks;
@@ -23,22 +80,14 @@ class BlockList extends ConsumerWidget {
 
   Widget _gap(WidgetRef ref, int i) {
     const metrics = BlockLayoutMetrics.standard;
-    return DragTarget<Block>(
-      onWillAcceptWithDetails: (d) =>
-          ref.read(workspace).isStatement(d.data),
-      onAcceptWithDetails: (d) => ref
-          .read(workspace)
-          .drop(d.data, parent: parent, slot: slot, index: i),
-      builder: (_, over, __) => Container(
-        key: ValueKey('gap-$parent-$slot-$i'),
-        width: 160,
-        height: over.isNotEmpty
-            ? metrics.activeDropTargetHeight
-            : (i == blocks.length
-                ? metrics.dropTargetHeight
-                : metrics.stackGap),
-        color: over.isNotEmpty ? const Color(0x66FFC53D) : null,
-      ),
+    return BlockDropIndicator<Block>(
+      targetKey: ValueKey('gap-$parent-$slot-$i'),
+      accepts: (block) => ref.read(workspace).isStatement(block),
+      onAccept: (block) =>
+          ref.read(workspace).drop(block, parent: parent, slot: slot, index: i),
+      // Every gap gets a usable hit target. The painted line, not its layout
+      // size, communicates which insertion position is active.
+      height: metrics.dropTargetHeight,
     );
   }
 }
