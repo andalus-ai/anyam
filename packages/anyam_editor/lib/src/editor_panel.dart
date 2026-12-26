@@ -8,6 +8,15 @@ import 'block_list.dart';
 import 'block_view.dart';
 import 'loose_stack.dart';
 
+/// Snap a coordinate only when it is already close to the canvas grid.
+double snapCanvasCoordinate(double value) {
+  final grid = BlockGeometry.canvasGridSize;
+  final nearest = (value / grid).roundToDouble() * grid;
+  return (value - nearest).abs() <= BlockGeometry.canvasSnapThreshold
+      ? nearest
+      : value;
+}
+
 /// Free canvas: drop anywhere, or onto a gap to snap into the script.
 class EditorPanel extends ConsumerWidget {
   const EditorPanel({super.key});
@@ -26,7 +35,11 @@ class EditorPanel extends ConsumerWidget {
             onAcceptWithDetails: (d) {
               final box = canvas.findRenderObject()! as RenderBox;
               final p = box.globalToLocal(d.offset);
-              ws.float(d.data, max(0, p.dx), max(0, p.dy));
+              ws.float(
+                d.data,
+                max(0, snapCanvasCoordinate(p.dx)),
+                max(0, snapCanvasCoordinate(p.dy)),
+              );
             },
             builder: (_, __, ___) => CustomPaint(
               painter: Weave(),
@@ -46,13 +59,16 @@ class EditorPanel extends ConsumerWidget {
                   ),
                   for (final b in ws.blocks)
                     if (b.at case (final x, final y))
-                      Positioned(
-                          key: ValueKey(b.id),
-                          left: x,
-                          top: y,
-                          child: b.type == stackType
-                              ? LooseStack(b)
-                              : BlockView(b)),
+                      AnimatedPositioned(
+                        key: ValueKey(b.id),
+                        duration: const Duration(milliseconds: 220),
+                        curve: Curves.easeOutCubic,
+                        left: x,
+                        top: y,
+                        child: b.type == stackType
+                            ? LooseStack(b)
+                            : BlockView(b),
+                      ),
                 ]),
               ),
             ),
