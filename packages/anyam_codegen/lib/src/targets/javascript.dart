@@ -24,4 +24,4 @@ const turtle = {
 {{decls}}
 {{body}}
 ''',
-  }, '  ');
+  }, '  ', supportedFeatures: {CodegenFeature.movement, CodegenFeature.variables, CodegenFeature.binaryExpressions, CodegenFeature.conditionals, CodegenFeature.repeat, CodegenFeature.eventHandlers, CodegenFeature.customOperations});
