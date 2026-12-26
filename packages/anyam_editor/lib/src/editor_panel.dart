@@ -268,11 +268,11 @@ class _CanvasMinimap extends StatelessWidget {
 }
 
 class _CanvasMinimapPainter extends CustomPainter {
-  const _CanvasMinimapPainter({
+  _CanvasMinimapPainter({
     required this.blocks,
     required this.transformation,
     required this.viewportSize,
-  });
+  }) : super(repaint: transformation);
 
   final List<Block> blocks;
   final TransformationController transformation;
