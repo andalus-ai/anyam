@@ -159,14 +159,30 @@ class BlockView extends ConsumerWidget {
     return Socket(
       accepts: (candidate) => ws.canPlug(candidate, block.id, name),
       onDrop: (candidate) => ws.plug(candidate, block.id, name),
-      child: plugged != null
-          ? BlockView(plugged, key: ValueKey(plugged.id))
-          : connector.kind == ConnectorKind.reporter
-              ? field
-              : CustomPaint(
-                  painter: BlockPainter('boolean', 0xFF6E2A3C, false),
-                  child: const SizedBox(width: 70, height: 28),
-                ),
+      child: AnimatedSwitcher(
+        duration: const Duration(milliseconds: 180),
+        reverseDuration: const Duration(milliseconds: 120),
+        switchInCurve: Curves.easeOutBack,
+        switchOutCurve: Curves.easeIn,
+        transitionBuilder: (child, animation) => FadeTransition(
+          opacity: animation,
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.94, end: 1).animate(animation),
+            child: child,
+          ),
+        ),
+        child: KeyedSubtree(
+          key: ValueKey(plugged?.id ?? 'empty-${block.id}-$name'),
+          child: plugged != null
+              ? BlockView(plugged, key: ValueKey(plugged.id))
+              : connector.kind == ConnectorKind.reporter
+                  ? field
+                  : CustomPaint(
+                      painter: BlockPainter('boolean', 0xFF6E2A3C, false),
+                      child: const SizedBox(width: 70, height: 28),
+                    ),
+        ),
+      ),
     );
   }
 }
