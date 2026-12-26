@@ -11,4 +11,4 @@ const pythonTarget = Target({
     'event': 'def on_{{name}}(x, y):\n{{body}}\n\nturtle.onscreenclick(on_{{name}})',
     'decl': 'v_{{name}} = 0',
     'program': 'import turtle\n\n{{decls}}\n{{body}}\nturtle.done()\n',
-  }, '    ', emptyBody: 'pass');
+  }, '    ', emptyBody: 'pass', supportedFeatures: {CodegenFeature.movement, CodegenFeature.variables, CodegenFeature.binaryExpressions, CodegenFeature.conditionals, CodegenFeature.repeat, CodegenFeature.eventHandlers, CodegenFeature.customOperations});
