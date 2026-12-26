@@ -15,6 +15,9 @@ final targets = <String, Target>{
   'Flutter': flutterTarget,
 };
 
+/// Registry shared with the legacy mutable [targets] map.
+final targetRegistry = TargetRegistry(targets);
+
 String generate(Program program, String language,
         [Map<String, Op> ops = const {}]) =>
     generateMapped(program, language, ops).code;
@@ -30,11 +33,21 @@ MappedCode generateMapped(Program program, String language,
       lines: const {}
     );
   }
-  final target = targets[language]!;
+  final target = targetRegistry.resolve(language);
   final vars = <String>{};
-  String fill(String key, Map<String, Object> data) =>
-      Template(target.templates[key]!, htmlEscapeValues: false)
-          .renderString(data);
+  String fill(String key, Map<String, Object> data) {
+    final template = target.templates[key];
+    if (template == null) {
+      throw CodegenException(
+        CodegenDiagnostic(
+          code: 'unsupported_template',
+          message: 'Target "$language" does not provide the "$key" template.',
+          blockId: data['blockId'] as String?,
+        ),
+      );
+    }
+    return Template(template, htmlEscapeValues: false).renderString(data);
+  }
   String indent(String code) =>
       code.split('\n').map((l) => '${target.indent}$l').join('\n');
   String value(Expr e) => switch (e) {
@@ -73,7 +86,13 @@ MappedCode generateMapped(Program program, String language,
             return out;
           case Custom():
             final template = ops[s.op]?.templates[language] ??
-                (throw CompileError('"${s.op}" cannot export to $language.'));
+                (throw CodegenException(
+                  CodegenDiagnostic(
+                    code: 'unsupported_operation',
+                    message: '"${s.op}" cannot export to $language.',
+                    blockId: s.blockId,
+                  ),
+                ));
             final code = Template(template, htmlEscapeValues: false).renderString(
                 {for (final e in s.args.entries) e.key: value(e.value)});
             return target.templates.containsKey('visit')
