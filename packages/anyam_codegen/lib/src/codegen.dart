@@ -48,13 +48,13 @@ MappedCode generateMapped(Program program, String language,
   String statement(Stmt s, int depth) {
         switch (s) {
           case Move():
-            return fill('move', {'n': value(s.steps)});
+            return fill('move', {'n': value(s.steps), 'blockId': s.blockId});
           case Turn():
-            return fill('turn', {'n': value(s.degrees)});
+            return fill('turn', {'n': value(s.degrees), 'blockId': s.blockId});
           case Assign():
             vars.add(s.name);
             return fill(s.add ? 'add' : 'set',
-                {'name': s.name, 'n': value(s.value)});
+                {'name': s.name, 'n': value(s.value), 'blockId': s.blockId});
           case If():
             String branch(List<Stmt> list) {
               var code = block(list, depth + 1);
@@ -64,7 +64,8 @@ MappedCode generateMapped(Program program, String language,
             final c = s.condition;
             var out = fill('if', {
               'c': '${value(c.left)} ${c.op} ${value(c.right)}',
-              'body': branch(s.then)
+              'body': branch(s.then),
+              'blockId': s.blockId
             });
             if (s.orElse.isNotEmpty) {
               out += '\n${fill('else', {'body': branch(s.orElse)})}';
@@ -73,13 +74,16 @@ MappedCode generateMapped(Program program, String language,
           case Custom():
             final template = ops[s.op]?.templates[language] ??
                 (throw CompileError('"${s.op}" cannot export to $language.'));
-            return Template(template, htmlEscapeValues: false).renderString(
+            final code = Template(template, htmlEscapeValues: false).renderString(
                 {for (final e in s.args.entries) e.key: value(e.value)});
+            return target.templates.containsKey('visit')
+                ? '${fill('visit', {'blockId': s.blockId})}\n$code'
+                : code;
           case Repeat():
             var inner = block(s.body, depth + 1);
             if (inner.isEmpty) inner = target.emptyBody;
             return fill('repeat',
-                {'d': depth, 'n': value(s.count), 'body': indent(inner)});
+                {'d': depth, 'n': value(s.count), 'body': indent(inner), 'blockId': s.blockId});
         }
       }
   block = (body, depth) => body

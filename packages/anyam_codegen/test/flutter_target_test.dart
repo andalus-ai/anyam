@@ -3,7 +3,7 @@ import 'package:anyam_core/anyam_core.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('generates a runnable Flutter painter from Anyam IR', () {
+  test('generates a traceable Flutter runtime from Anyam IR', () {
     final program = Program([
       Assign('set-steps', 'steps', NumLit(12), add: false),
       Repeat('repeat-draw', NumLit(3), [
@@ -22,16 +22,23 @@ void main() {
 
     expect(source, contains("import 'package:material_ui/material_ui.dart';"));
     expect(source, contains('class AnyamProgram extends StatelessWidget'));
-    expect(source, contains('class _AnyamTurtle extends CustomPainter'));
+    expect(source, contains('class AnyamTurtle extends CustomPainter'));
     expect(source, contains('num v_steps = 0;'));
     expect(source, contains('v_steps = 12;'));
     expect(source, contains('for (var i0 = 0; i0 < (3).toInt(); i0++)'));
-    expect(source, contains('turtle.move(v_steps);'));
-    expect(source, contains('turtle.turn(90);'));
+    expect(source, contains('runtime.turtle.move(v_steps);'));
+    expect(source, contains('runtime.turtle.turn(90);'));
     expect(source, contains('if (v_steps > 0)'));
-    expect(source, contains('turtle.move(5);'));
+    expect(source, contains('class AnyamRuntime'));
+    expect(source, contains('class AnyamTraceEvent'));
+    expect(source, contains("runtime.visit('set-steps');"));
+    expect(source, contains("runtime.visit('move-forward');"));
+    expect(source, contains("runtime.visit('repeat-draw');"));
+    expect(source, contains("runtime.visit('if-check');"));
+    expect(source, contains('runtime.events.length'));
+    expect(source, contains('runtime.turtle.move(5);'));
     expect(source, contains('else'));
-    expect(source, contains('turtle.turn(180);'));
+    expect(source, contains('runtime.turtle.turn(180);'));
     expect(source, isNot(contains("package:flutter/material.dart")));
   });
 
