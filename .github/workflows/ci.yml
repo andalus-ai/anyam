@@ -8,9 +8,24 @@ jobs:
       - uses: actions/checkout@v4
       - uses: subosito/flutter-action@v2
         with: {channel: stable}
+      - name: test design system
+        working-directory: packages/anyam_design_system
+        shell: bash
+        run: |
+          set -o pipefail
+          { flutter pub get && flutter test; } 2>&1 | tee out.txt ||
+            { echo "::error::$(grep -v '^ *$' out.txt | tail -n 30 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
       - name: analyze and test codegen package
         working-directory: packages/anyam_codegen
         run: flutter pub get && flutter analyze && flutter test
+      - name: generate and build a real Flutter project
+        working-directory: packages/anyam_codegen
+        run: dart run tool/flutter_generation_smoke.dart
+        shell: bash
+        run: |
+          set -o pipefail
+          { flutter pub get && flutter analyze && flutter test; } 2>&1 | tee out.txt ||
+            { echo "::error::$(grep -v '^ *$' out.txt | tail -n 30 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
       - run: flutter create . --platforms=web && rm -f test/widget_test.dart analysis_options.yaml
       - name: analyze and test
         shell: bash

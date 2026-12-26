@@ -5,18 +5,30 @@ import 'target.dart';
 import 'targets/python.dart';
 import 'targets/javascript.dart';
 import 'targets/dart.dart';
+import 'targets/flutter.dart';
 
 /// Add a language with targets['Lua'] = Target(...).
 final targets = <String, Target>{
   'Python': pythonTarget,
   'JavaScript': javascriptTarget,
   'Dart': dartTarget,
+  'Flutter': flutterTarget,
 };
 
 String generate(Program program, String language,
+        [Map<String, Op> ops = const {}]) =>
+    generateMapped(program, language, ops).code;
+
+/// Generated source plus, per block id, the line numbers (from 0) it starts.
+typedef MappedCode = ({String code, Map<String, Set<int>> lines});
+
+MappedCode generateMapped(Program program, String language,
     [Map<String, Op> ops = const {}]) {
   if (language == 'IR') {
-    return const JsonEncoder.withIndent('  ').convert(program.toJson());
+    return (
+      code: const JsonEncoder.withIndent('  ').convert(program.toJson()),
+      lines: const {}
+    );
   }
   final target = targets[language]!;
   final vars = <String>{};
@@ -32,16 +44,17 @@ String generate(Program program, String language,
           '(${value(left)} $op ${value(right)})',
       };
 
-  String block(List<Stmt> body, int depth) => body.map((s) {
+  late final String Function(List<Stmt>, int) block;
+  String statement(Stmt s, int depth) {
         switch (s) {
           case Move():
-            return fill('move', {'n': value(s.steps)});
+            return fill('move', {'n': value(s.steps), 'blockId': s.blockId});
           case Turn():
-            return fill('turn', {'n': value(s.degrees)});
+            return fill('turn', {'n': value(s.degrees), 'blockId': s.blockId});
           case Assign():
             vars.add(s.name);
             return fill(s.add ? 'add' : 'set',
-                {'name': s.name, 'n': value(s.value)});
+                {'name': s.name, 'n': value(s.value), 'blockId': s.blockId});
           case If():
             String branch(List<Stmt> list) {
               var code = block(list, depth + 1);
@@ -51,7 +64,8 @@ String generate(Program program, String language,
             final c = s.condition;
             var out = fill('if', {
               'c': '${value(c.left)} ${c.op} ${value(c.right)}',
-              'body': branch(s.then)
+              'body': branch(s.then),
+              'blockId': s.blockId
             });
             if (s.orElse.isNotEmpty) {
               out += '\n${fill('else', {'body': branch(s.orElse)})}';
@@ -60,18 +74,46 @@ String generate(Program program, String language,
           case Custom():
             final template = ops[s.op]?.templates[language] ??
                 (throw CompileError('"${s.op}" cannot export to $language.'));
-            return Template(template, htmlEscapeValues: false).renderString(
+            final code = Template(template, htmlEscapeValues: false).renderString(
                 {for (final e in s.args.entries) e.key: value(e.value)});
+            return target.templates.containsKey('visit')
+                ? '${fill('visit', {'blockId': s.blockId})}\n$code'
+                : code;
           case Repeat():
             var inner = block(s.body, depth + 1);
             if (inner.isEmpty) inner = target.emptyBody;
             return fill('repeat',
-                {'d': depth, 'n': value(s.count), 'body': indent(inner)});
+                {'d': depth, 'n': value(s.count), 'body': indent(inner), 'blockId': s.blockId});
         }
-      }).join('\n');
+      }
+  block = (body, depth) => body
+      .map((s) => '\u0001${s.blockId}\u0002${statement(s, depth)}')
+      .join('\n');
 
   var body = block(program.body, 0);
+  final events = <String, List<Stmt>>{};
+  for (final h in program.handlers) {
+    events.putIfAbsent(h.event, () => []).addAll(h.body);
+  }
+  final bodies = {
+    for (final e in events.entries) e.key: block(e.value, 0)
+  };
+  for (final e in bodies.entries) {
+    var code = e.value.isEmpty ? target.emptyBody : e.value;
+    if (language == 'Python' && vars.isNotEmpty) {
+      code = 'global ${vars.map((v) => 'v_$v').join(', ')}\n$code';
+    }
+    body += '\n${fill('event', {'name': e.key, 'body': indent(code)})}';
+  }
   if (target.indentBody) body = indent(body);
   final decls = vars.map((v) => fill('decl', {'name': v})).join('\n');
-  return fill('program', {'decls': decls, 'body': body});
+  final marked = fill('program', {'decls': decls, 'body': body}).split('\n');
+  final mark = RegExp('\u0001(.*?)\u0002');
+  final lines = <String, Set<int>>{};
+  for (var i = 0; i < marked.length; i++) {
+    for (final m in mark.allMatches(marked[i])) {
+      lines.putIfAbsent(m[1]!, () => {}).add(i);
+    }
+  }
+  return (code: marked.join('\n').replaceAll(mark, ''), lines: lines);
 }

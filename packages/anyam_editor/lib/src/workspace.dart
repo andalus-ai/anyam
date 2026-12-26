@@ -9,7 +9,7 @@ import 'package:anyam_lessons/anyam_lessons.dart';
 final workspace = ChangeNotifierProvider<Workspace>(
     (_) => throw UnimplementedError('Override with a Workspace'));
 
-const stackType = '_stack'; // a loose stack on the canvas
+const stackType = '_stack';
 const workspaceSchemaVersion = 2;
 
 class Workspace extends ChangeNotifier implements Turtle {
@@ -30,25 +30,21 @@ class Workspace extends ChangeNotifier implements Turtle {
   String? _lastEdit;
 
   String _newId() => 'b${_id++}';
-
   void _reserveId(String id) {
     if (id.startsWith('b')) {
       final value = int.tryParse(id.substring(1));
       if (value != null && value >= _id) _id = value + 1;
     }
   }
-
   Block create(String type) {
     final def = registry[type];
     return Block(_newId(), type, {...def.defaults},
         {for (final s in def.slots) s: <Block>[]});
   }
-
   bool contains(Block b, String id) =>
       b.id == id ||
       b.inputs.values.any((c) => contains(c, id)) ||
       b.slots.values.any((l) => l.any((c) => contains(c, id)));
-
   List<Block> _map(List<Block> list, Block? Function(Block) f) => [
         for (final b in list)
           if (f(b) case final n?)
@@ -59,7 +55,6 @@ class Workspace extends ChangeNotifier implements Turtle {
                 if (_map([e.value], f) case [final c]) e.key: c
             })
       ];
-
   void _commit(List<Block> next, {String? edit}) {
     if (edit == null || edit != _lastEdit) _undo.add(blocks);
     _lastEdit = edit;
@@ -72,7 +67,6 @@ class Workspace extends ChangeNotifier implements Turtle {
     ];
     notifyListeners();
   }
-
   void _travel(List<List<Block>> from, List<List<Block>> to) {
     if (from.isEmpty) return;
     to.add(blocks);
@@ -81,10 +75,8 @@ class Workspace extends ChangeNotifier implements Turtle {
     revision++;
     notifyListeners();
   }
-
   void undo() => _travel(_undo, _redo);
   void redo() => _travel(_redo, _undo);
-
   void remove(String id) =>
       _commit(_map(blocks, (b) => b.id == id ? null : b));
 
@@ -100,20 +92,30 @@ class Workspace extends ChangeNotifier implements Turtle {
   }
 
   /// Insert or move [block]. A null [parent] means the top level.
+  ///
+  /// Invalid destinations and attempts to move a block into its own
+  /// descendants are ignored. The insertion index is clamped after removing
+  /// the source, so gap indices from the current list remain safe.
   void drop(Block block,
       {String? parent, String slot = 'body', required int index}) {
     if (!canDrop(block, parent: parent, slot: slot)) return;
     final moving = block.type == stackType ? block.slots['body']! : [block];
-    if (parent != null && contains(block, parent)) return;
+    if (parent != null) {
+      final target = _find(blocks, parent);
+      if (target == null ||
+          !target.slots.containsKey(slot) ||
+          contains(block, parent)) {
+        return;
+      }
+    }
     List<Block> place(List<Block> list) {
       final old = list.indexWhere((b) => b.id == block.id);
       final out = _map(list, (b) => b.id == block.id ? null : b);
-      final at = old >= 0 && old < index ? index - 1 : index;
-      return out
-        ..insertAll(
-            min(at, out.length), [for (final m in moving) m.place(null)]);
+      final adjusted = old >= 0 && old < index ? index - 1 : index;
+      final at = adjusted.clamp(0, out.length).toInt();
+      out.insertAll(at, [for (final item in moving) item.place(null)]);
+      return out;
     }
-
     List<Block> walk(List<Block> list) => [
           for (final b in list)
             if (b.id != block.id)
@@ -126,8 +128,6 @@ class Workspace extends ChangeNotifier implements Turtle {
         ];
     _commit(parent == null ? place(blocks) : walk(blocks));
   }
-
-  /// Whether [block] can be connected to [key] on [parent].
   bool canPlug(Block block, String parent, String key) {
     if (block.type == stackType || contains(block, parent)) return false;
     final target = _find(blocks, parent);
@@ -137,7 +137,6 @@ class Workspace extends ChangeNotifier implements Turtle {
     return ConnectorRules.canConnect(
         registry[block.type].outputConnector, input);
   }
-
   Block? _find(List<Block> source, String id) {
     for (final block in source) {
       if (block.id == id) return block;
@@ -147,8 +146,6 @@ class Workspace extends ChangeNotifier implements Turtle {
     }
     return null;
   }
-
-  /// Put a compatible value block into an input of [parent].
   void plug(Block block, String parent, String key) {
     if (!canPlug(block, parent, key)) return;
     final rest = _map(blocks, (b) => b.id == block.id ? null : b);
@@ -158,11 +155,8 @@ class Workspace extends ChangeNotifier implements Turtle {
             ? b.copyWith(inputs: {...b.inputs, key: block.place(null)})
             : b));
   }
-
   bool isStatement(Block b) =>
       b.type == stackType || registry[b.type].kind == 'statement';
-
-  /// Leave a block loose on the canvas. Loose stacks do not run.
   void float(Block block, double x, double y) {
     final loose = block.type != stackType && isStatement(block)
         ? Block(_newId(), stackType, const {}, {
@@ -177,16 +171,36 @@ class Workspace extends ChangeNotifier implements Turtle {
 
   Challenge? challenge;
   bool solved = false;
+  static const _progressKey = 'anyam.completed';
+  final completed = <String>{}; // challenge ids solved on this device
+
+  Future<void> restoreProgress() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      completed.addAll(prefs.getStringList(_progressKey) ?? const []);
+      notifyListeners();
+    } catch (_) {
+      // Progress is optional; the editor works without storage.
+    }
+  }
+
+  Future<void> _saveProgress() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_progressKey, completed.toList()..sort());
+    } catch (_) {
+      error = 'Your progress could not be saved.';
+      notifyListeners();
+    }
+  }
   void choose(Challenge? next) {
     challenge = next;
     solved = false;
     notifyListeners();
   }
-
   (double, double)? _point(dynamic at) => at == null
       ? null
       : ((at[0] as num).toDouble(), (at[1] as num).toDouble());
-
   void edit(String id, String key, String value) => _commit(
       _map(
           blocks,
@@ -194,21 +208,15 @@ class Workspace extends ChangeNotifier implements Turtle {
               ? b.copyWith(values: {...b.values, key: value})
               : b),
       edit: '$id.$key');
-
   String encode() => jsonEncode({
         'format': 'anyam.workspace',
         'version': workspaceSchemaVersion,
         'blocks': [for (final b in blocks) b.toJson()]
       });
-
   Block _decode(dynamic json, Set<String> seenIds, {required bool requireIds}) {
-    if (json is! Map) {
-      throw const FormatException('A block must be a JSON object.');
-    }
+    if (json is! Map) throw const FormatException('A block must be a JSON object.');
     final type = json['type'];
-    if (type is! String) {
-      throw const FormatException('A block is missing its type.');
-    }
+    if (type is! String) throw const FormatException('A block is missing its type.');
     final rawId = json['id'];
     if (requireIds && (rawId is! String || rawId.isEmpty)) {
       throw const FormatException('A version 2 block is missing its id.');
@@ -216,7 +224,6 @@ class Workspace extends ChangeNotifier implements Turtle {
     final id = rawId is String && rawId.isNotEmpty ? rawId : _newId();
     if (!seenIds.add(id)) throw FormatException('Duplicate block id "$id".');
     _reserveId(id);
-
     final rawValues = json['values'];
     if (rawValues != null && rawValues is! Map) {
       throw const FormatException('Block values must be an object.');
@@ -253,7 +260,6 @@ class Workspace extends ChangeNotifier implements Turtle {
         ];
       }
     }
-
     if (type != stackType) {
       final def = registry[type];
       for (final slot in def.slots) {
@@ -264,34 +270,26 @@ class Workspace extends ChangeNotifier implements Turtle {
     }
     return Block(id, stackType, values, slots, inputs, _point(json['at']));
   }
-
   List<Block> _readProject(String raw) {
     final decoded = jsonDecode(raw);
-    if (decoded is! Map) {
-      throw const FormatException('Project data must be a JSON object.');
-    }
+    if (decoded is! Map) throw const FormatException('Project data must be a JSON object.');
     final format = decoded['format'];
     if (format != null && format != 'anyam.workspace') {
       throw FormatException('Unsupported project format "$format".');
     }
     final version = decoded['version'];
-    if (version is! int) {
-      throw const FormatException('Project is missing its schema version.');
-    }
+    if (version is! int) throw const FormatException('Project is missing its schema version.');
     if (version < 1 || version > workspaceSchemaVersion) {
       throw FormatException('Unsupported workspace schema version $version.');
     }
     final rawBlocks = decoded['blocks'];
-    if (rawBlocks is! List) {
-      throw const FormatException('Project blocks must be a list.');
-    }
+    if (rawBlocks is! List) throw const FormatException('Project blocks must be a list.');
     final ids = <String>{};
     return [
       for (final block in rawBlocks)
         _decode(block, ids, requireIds: version >= 2)
     ];
   }
-
   void open(String raw) {
     try {
       final decoded = _readProject(raw);
@@ -307,20 +305,16 @@ class Workspace extends ChangeNotifier implements Turtle {
     }
     notifyListeners();
   }
-
   Future<void> save() async =>
       (await SharedPreferences.getInstance()).setString('anyam', encode());
-
   Future<void> load() async {
     final raw = (await SharedPreferences.getInstance()).getString('anyam');
     if (raw != null) open(raw);
   }
-
   void show(String l) {
     language = l;
     notifyListeners();
   }
-
   @override
   void move(num d) {
     final a = heading * pi / 180;
@@ -328,18 +322,16 @@ class Workspace extends ChangeNotifier implements Turtle {
     if (state['pen'] != false) lines.add((pos, next));
     pos = next;
   }
-
   final said = <String>[];
   @override
   final state = <String, Object>{};
   @override
   void say(String text) => said.add(text);
-
   @override
   void turn(num d) => heading += d;
-
   void stop() => _stop = true;
-
+  Interpreter? _interpreter;
+  Program? _program;
   Future<void> run() async {
     error = null;
     diagnostic = null;
@@ -352,32 +344,51 @@ class Workspace extends ChangeNotifier implements Turtle {
     pos = Offset.zero;
     heading = 0;
     _stop = false;
+    _program = null;
     try {
-      final program = registry.compile(blocks);
-      running = true;
-      final interpreter = Interpreter(
-        this,
-        (id) async {
-          active = id;
-          notifyListeners();
-          await Future.delayed(const Duration(milliseconds: 120));
-          return !_stop;
-        },
-        registry.ops,
-        (event) {
-          runtimeTrace.add(event);
-        },
-      );
-      final done = await interpreter.run(program.body);
-      runtimeDiagnostic = interpreter.diagnostic;
+      _program = registry.compile(blocks);
+    } on CompileError catch (e) {
+      error = e.message;
+      diagnostic = e.diagnostic;
+      notifyListeners();
+      return;
+    }
+    _interpreter = Interpreter(this, (id) async {
+      active = id;
+      notifyListeners();
+      await Future.delayed(const Duration(milliseconds: 120));
+      return !_stop;
+    }, registry.ops, runtimeTrace.add);
+    await _execute(_program!.body);
+  }
+  Future<void> click() async {
+    final interpreter = _interpreter;
+    final body = [
+      for (final h in _program?.handlers ?? const <EventHandler>[])
+        if (h.event == 'clicked') ...h.body
+    ];
+    if (running || interpreter == null || body.isEmpty) return;
+    interpreter
+      ..stepsExecuted = 0
+      ..diagnostic = null
+      ..trace.clear();
+    runtimeTrace.clear();
+    error = null;
+    _stop = false;
+    await _execute(body);
+  }
+  Future<void> _execute(List<Stmt> body) async {
+    running = true;
+    notifyListeners();
+    try {
+      final done = await _interpreter!.run(body);
+      runtimeDiagnostic = _interpreter!.diagnostic;
       if (runtimeDiagnostic != null) error = runtimeDiagnostic!.message;
       final drawn = [
         for (final (a, b) in lines) ((a.dx, a.dy), (b.dx, b.dy))
       ];
       solved = done && (challenge?.matches(drawn) ?? false);
-    } on CompileError catch (e) {
-      error = e.message;
-      diagnostic = e.diagnostic;
+      if (solved && completed.add(challenge!.id)) _saveProgress();
     } catch (e) {
       error = 'Execution failed: $e';
     }
@@ -386,4 +397,3 @@ class Workspace extends ChangeNotifier implements Turtle {
     notifyListeners();
   }
 }
-

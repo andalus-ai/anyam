@@ -136,7 +136,7 @@ class Scope {
 }
 
 /// Semantic connector categories shared by the compiler and editor.
-enum ConnectorKind { statement, reporter, boolean }
+enum ConnectorKind { statement, reporter, boolean, event }
 
 /// Direction is expressed from the block's perspective.
 enum ConnectorDirection { input, output }
@@ -169,13 +169,15 @@ class BlockDef {
 
   /// Connector contract: what this block is, and what each input accepts.
   // Compatibility adapter for integrations that still use string kinds.
-  String get kind =>
-      shape == 'reporter' || shape == 'boolean' ? shape : 'statement';
+  String get kind => shape == 'hat'
+      ? 'event'
+      : shape == 'reporter' || shape == 'boolean' ? shape : 'statement';
 
   ConnectorSpec get outputConnector => ConnectorSpec(
         switch (kind) {
           'reporter' => ConnectorKind.reporter,
           'boolean' => ConnectorKind.boolean,
+          'event' => ConnectorKind.event,
           _ => ConnectorKind.statement,
         },
         ConnectorDirection.output,
@@ -207,8 +209,17 @@ class BlockRegistry {
       _defs[type] ?? (throw CompileError('Unknown block: $type'));
   Iterable<BlockDef> get all => _defs.values;
 
-  Program compile(List<Block> blocks) => Program(Scope(this).lower([
-        for (final b in blocks)
-          if (b.at == null) b
-      ]));
+  /// Start runs first, so variables it sets are visible to event handlers.
+  Program compile(List<Block> blocks) {
+    final scope = Scope(this);
+    bool isEvent(Block b) => _defs[b.type]?.kind == 'event';
+    final start = scope.lower([
+      for (final b in blocks)
+        if (b.at == null && !isEvent(b)) b
+    ]);
+    return Program(start, [
+      for (final b in blocks)
+        if (isEvent(b)) this[b.type].lower(b, scope) as EventHandler
+    ]);
+  }
 }

@@ -32,6 +32,42 @@ class BlockView extends ConsumerWidget {
           onPressed: () => ws.remove(block.id),
         ),
     ]);
+    Widget surface(Widget head, [String? slot]) => BlockSurface(
+        shape: def.shape,
+        color: def.color,
+        active: ws.active == block.id,
+        header: head,
+        child: slot == null
+            ? null
+            : BlockList(block.slots[slot]!, parent: block.id, slot: slot));
+    final view = def.kind != 'statement'
+        ? CustomPaint(
+            painter: BlockPainter(def.shape, def.color, false),
+            child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: header))
+        : def.slots.isEmpty
+            ? surface(header)
+            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                for (final slot in def.slots)
+                  surface(
+                      slot == def.slots.first
+                          ? header
+                          : Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Text(slot, style: _white)),
+                      slot),
+              ]);
+    return BlockPathHitTest(
+      shape: def.shape,
+      child: Draggable<Block>(
+        data: block,
+        feedback: Material(
+            type: MaterialType.transparency,
+            child: Chip(label: Text(block.type))),
+        childWhenDragging: Opacity(opacity: .4, child: view),
+        child: view,
+      ),
 
     final body = def.slots.isEmpty
         ? null

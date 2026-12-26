@@ -70,6 +70,22 @@ paths. Required variables are checked against the manifest before rendering.
 
 ## Scope
 
-This workflow scaffolds a Flutter project from template assets. It is separate
-from compiling Anyam's visual-program IR into Flutter widgets. The existing
-Python, JavaScript, and Dart generators remain source-code backends.
+This workflow scaffolds a Flutter project from template assets. IR compilation
+is a separate code-generation stage: `generate(program, 'Flutter')` emits a
+runnable Flutter app with a turtle drawing runtime. Generated Flutter programs expose `AnyamRuntime`, `AnyamTraceEvent`, and
+`AnyamExecutionController`. The generated app provides Run, Pause, Resume,
+Step, and Reset controls. Each executed source statement records its originating
+workspace `blockId`, and the app highlights the current trace entry alongside
+the drawing. A live Variables panel shows current values, while each assignment
+is recorded with its source block ID and execution step. Condition evaluations
+show the expression and true/false result; repeat loops expose the current
+iteration and total count. These events are also associated with source blocks
+and execution steps. Execution yields between
+steps so the UI can process controls.
+Reset requests cooperative cancellation at the next statement boundary and
+clears the drawing, trace, variable values, variable-change history, condition history, and loop history. The generated controller also enforces a 5,000-step
+limit and reports runtime exceptions or step-limit failures with the current
+source block ID and executed-step count. Failures remain visible in the generated
+app until reset or a new run.
+
+The Python, JavaScript, and Dart generators remain source-code backends.
