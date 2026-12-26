@@ -57,8 +57,13 @@ This roadmap is a sequencing proposal, not a release-date commitment. It favors 
 - [ ] Make step limits configurable.
 - [ ] Add execution events/source maps for stepping and highlighting.
 - [ ] Define deterministic runtime operation contracts for extensions.
+- [ ] Compile typed IR into deterministic flat bytecode with source block mappings.
+- [ ] Add an explicit VM with program counter, variable store, and loop-frame stack.
+- [ ] Support pause, resume, and single-instruction stepping at VM instruction boundaries.
+- [ ] Add complete VM-state snapshots; require a host adapter before promising reversible external effects.
+- [ ] Prove interpreter/VM parity for supported built-in statements and custom operations.
 
-**Exit criteria:** programs can be run, stopped, stepped, and diagnosed without coupling the interpreter to editor widgets.
+**Exit criteria:** programs can pause and resume without replaying prior instructions; one step executes at most one instruction; snapshots restore VM control-flow state; host effects are only advertised as reversible when the host supports restoration.
 
 ## Phase 5 — Code generation
 
