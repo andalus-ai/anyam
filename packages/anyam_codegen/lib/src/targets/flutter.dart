@@ -421,4 +421,4 @@ class AnyamTurtle extends CustomPainter {
   bool shouldRepaint(covariant AnyamTurtle oldDelegate) => true;
 }
 ''',
-}, '  ', indentBody: false);
+}, '  ', indentBody: false, supportedFeatures: {CodegenFeature.movement, CodegenFeature.variables, CodegenFeature.binaryExpressions, CodegenFeature.conditionals, CodegenFeature.repeat, CodegenFeature.customOperations});
