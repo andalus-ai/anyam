@@ -64,6 +64,12 @@ The compiler lowers editable blocks into a typed IR. The IR is the stable bounda
 
 The interpreter and source generators consume the same validated IR. Runtime-only operations and target-specific templates should be registered at their respective boundaries. A target that cannot represent a construct should report an explicit unsupported-feature diagnostic rather than silently generating incorrect code.
 
+### Resumable execution VM
+
+**Accepted design; implementation is staged.** The recursive interpreter remains the compatibility path while `anyam_core` gains a language-neutral bytecode compiler and explicit VM. The VM owns its program counter, variables, loop frames, status, and source trace. It yields at instruction boundaries, so pause/resume and single-step do not depend on suspended Dart recursion.
+
+A VM snapshot is not automatically a reversible world snapshot: restoring turtle drawings or extension side effects also requires a host-provided snapshot/restore contract. See [ADR 0001](adr/0001-resumable-execution-vm.md).
+
 ## 5. Target architecture
 
 The following is a logical view, not a claim that each box already exists as a package or class.
@@ -100,7 +106,7 @@ The following is a logical view, not a claim that each box already exists as a p
 - Editor and app packages may depend on core and design-system packages.
 - Design-system code may render language-defined shapes but must not define execution semantics.
 - Extensions depend on the public core extension API; core must not import concrete extension packages.
-- Code generators depend on the IR and target abstractions, not on editor widgets.
+- Code generators depend on the IR and target abstractions, not on editor widgets.\n- The VM and bytecode must remain platform-neutral; scheduling and rendering belong to the host.
 - Shared serialized formats must be versioned and tested independently of UI implementation.
 
 ## 7. Key contracts to stabilize
