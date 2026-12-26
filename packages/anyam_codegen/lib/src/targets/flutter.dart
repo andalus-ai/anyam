@@ -3,13 +3,13 @@ import '../target.dart';
 const flutterTarget = Target({
   'move': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nruntime.turtle.move({{n}});",
   'turn': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nruntime.turtle.turn({{n}});",
-  'set': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nv_{{name}} = {{n}};",
-  'add': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nv_{{name}} += {{n}};",
+  'set': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nv_{{name}} = {{n}};\nruntime.recordVariable('{{blockId}}', '{{name}}', v_{{name}}, controller.steps);",
+  'add': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nv_{{name}} += {{n}};\nruntime.recordVariable('{{blockId}}', '{{name}}', v_{{name}}, controller.steps);",
   'repeat': "for (var i{{d}} = 0; i{{d}} < ({{n}}).toInt(); i{{d}}++) {\nif (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\n{{body}}\n}",
   'if': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nif ({{c}}) {\n{{body}}\n}",
   'else': 'else {\n{{body}}\n}',
   'visit': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');",
-  'decl': "  num v_{{name}} = 0;\\n  runtime.variables['{{name}}'] = v_{{name}};",
+  'decl': "  num v_{{name}} = 0;\nruntime.variables['{{name}}'] = v_{{name}};",
   'program': r'''
 import 'dart:async';
 import 'dart:math' as math;
@@ -76,6 +76,9 @@ class _AnyamProgramState extends State<AnyamProgram> {
               Wrap(spacing: 12, children: runtime.variables.entries.map((entry) =>
                 Text(entry.key + ' = ' + entry.value.toString()),
               ).toList()),
+              for (final event in runtime.variableEvents.reversed.take(5))
+                Text('#' + event.step.toString() + ' ' + event.blockId + ': ' +
+                  event.name + ' = ' + event.value.toString()),
             ]),
           )),
         if (controller.diagnostic != null)
