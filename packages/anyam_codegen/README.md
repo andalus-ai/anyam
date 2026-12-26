@@ -62,3 +62,16 @@ facade for `flutter/basic` when the Flutter SDK should not be invoked.
 The template renderer creates project files; it is separate from Anyam IR
 code generation. The Flutter starter is a project scaffold, not yet an
 IR-to-Flutter widget compiler.
+
+
+## Target feature support
+
+Targets can opt into whole-program feature validation by passing
+`supportedFeatures` to `Target`. Generation checks statements, nested bodies,
+expressions, and event handlers before rendering. Unsupported constructs are
+reported together through `CodegenException.diagnostics`, with each diagnostic
+retaining its originating block ID.
+
+Leaving `supportedFeatures` null preserves unchecked behavior for existing
+custom targets. Extension operations must also provide a template for the
+selected language.

@@ -34,6 +34,8 @@ MappedCode generateMapped(Program program, String language,
     );
   }
   final target = targetRegistry.resolve(language);
+  final diagnostics = validateTargetFeatures(program, target, language, ops);
+  if (diagnostics.isNotEmpty) throw CodegenException.multiple(diagnostics);
   final vars = <String>{};
   String fill(String key, Map<String, Object> data) {
     final template = target.templates[key];
@@ -135,4 +137,87 @@ MappedCode generateMapped(Program program, String language,
     }
   }
   return (code: marked.join('\n').replaceAll(mark, ''), lines: lines);
+}
+
+
+/// Checks the complete program before rendering so unsupported constructs are
+/// reported together rather than failing at the first missing template.
+List<CodegenDiagnostic> validateTargetFeatures(
+  Program program,
+  Target target,
+  String language, [
+  Map<String, Op> ops = const {},
+]) {
+  final supported = target.supportedFeatures;
+  if (supported == null) return const [];
+  final diagnostics = <CodegenDiagnostic>[];
+
+  void requireFeature(CodegenFeature feature, String blockId) {
+    if (!supported.contains(feature)) {
+      diagnostics.add(CodegenDiagnostic(
+        code: 'unsupported_feature',
+        message: 'Target "$language" does not support the "${feature.name}" feature.',
+        blockId: blockId,
+      ));
+    }
+  }
+
+  void checkExpr(Expr expr, String blockId) {
+    switch (expr) {
+      case NumLit():
+        return;
+      case VarRef():
+        requireFeature(CodegenFeature.variables, blockId);
+        return;
+      case Binary(:final left, :final right):
+        requireFeature(CodegenFeature.binaryExpressions, blockId);
+        checkExpr(left, blockId);
+        checkExpr(right, blockId);
+    }
+  }
+
+  void checkStatements(List<Stmt> statements) {
+    for (final statement in statements) {
+      switch (statement) {
+        case Move(:final blockId, :final steps):
+          requireFeature(CodegenFeature.movement, blockId);
+          checkExpr(steps, blockId);
+        case Turn(:final blockId, :final degrees):
+          requireFeature(CodegenFeature.movement, blockId);
+          checkExpr(degrees, blockId);
+        case Assign(:final blockId, :final value):
+          requireFeature(CodegenFeature.variables, blockId);
+          checkExpr(value, blockId);
+        case If(:final blockId, :final condition, :final then, :final orElse):
+          requireFeature(CodegenFeature.conditionals, blockId);
+          checkExpr(condition.left, blockId);
+          checkExpr(condition.right, blockId);
+          checkStatements(then);
+          checkStatements(orElse);
+        case Repeat(:final blockId, :final count, :final body):
+          requireFeature(CodegenFeature.repeat, blockId);
+          checkExpr(count, blockId);
+          checkStatements(body);
+        case Custom(:final blockId, :final op, :final args):
+          requireFeature(CodegenFeature.customOperations, blockId);
+          for (final expr in args.values) {
+            checkExpr(expr, blockId);
+          }
+          if (ops[op]?.templates[language] == null) {
+            diagnostics.add(CodegenDiagnostic(
+              code: 'unsupported_operation',
+              message: '"$op" cannot export to $language.',
+              blockId: blockId,
+            ));
+          }
+      }
+    }
+  }
+
+  checkStatements(program.body);
+  for (final handler in program.handlers) {
+    requireFeature(CodegenFeature.eventHandlers, handler.blockId);
+    checkStatements(handler.body);
+  }
+  return List.unmodifiable(diagnostics);
 }
