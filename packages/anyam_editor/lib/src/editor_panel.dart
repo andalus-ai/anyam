@@ -8,6 +8,8 @@ import 'block_list.dart';
 import 'block_view.dart';
 import 'loose_stack.dart';
 
+const _canvasSize = Size(1600, 1200);
+
 /// Snap a coordinate only when it is already close to the canvas grid.
 double snapCanvasCoordinate(double value) {
   final grid = BlockGeometry.canvasGridSize;
@@ -23,6 +25,19 @@ Offset canvasScenePosition(
   Offset viewportPosition,
 ) =>
     transformation.toScene(viewportPosition);
+
+/// Calculate a centered transform that fits the complete canvas in a viewport.
+Matrix4 canvasFitTransform(Size viewport, {Size scene = _canvasSize}) {
+  final scale = min(
+    (viewport.width - 32) / scene.width,
+    (viewport.height - 32) / scene.height,
+  ).clamp(0.05, 2.5);
+  final dx = (viewport.width - scene.width * scale) / 2;
+  final dy = (viewport.height - scene.height * scale) / 2;
+  return Matrix4.identity()
+    ..translate(dx, dy)
+    ..scale(scale);
+}
 
 /// Free canvas: drop anywhere, or onto a gap to snap into the script.
 class EditorPanel extends ConsumerStatefulWidget {
@@ -54,6 +69,25 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
     _transformation.value = Matrix4.identity();
   }
 
+  void _fitToCanvas() {
+    final box = _viewportKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    _transformation.value = canvasFitTransform(box.size);
+  }
+
+  void _jumpToScene(Offset scenePoint) {
+    final box = _viewportKey.currentContext?.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    final scale = _transformation.value.getMaxScaleOnAxis();
+    final center = box.size.center(Offset.zero);
+    _transformation.value = Matrix4.identity()
+      ..translate(
+        center.dx - scenePoint.dx * scale,
+        center.dy - scenePoint.dy * scale,
+      )
+      ..scale(scale);
+  }
+
   @override
   Widget build(BuildContext context) {
     final ws = ref.watch(workspace);
@@ -71,6 +105,11 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                IconButton(
+                  tooltip: 'Fit canvas to view',
+                  onPressed: _fitToCanvas,
+                  icon: const Icon(Icons.fit_screen),
+                ),
                 IconButton(
                   tooltip: 'Zoom out',
                   onPressed: () => _zoom(1 / 1.2),
@@ -93,65 +132,193 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
         Expanded(
           child: SizedBox.expand(
             key: _viewportKey,
-            child: InteractiveViewer(
-              transformationController: _transformation,
-              constrained: false,
-              minScale: 0.25,
-              maxScale: 2.5,
-              boundaryMargin: const EdgeInsets.all(240),
-              panEnabled: true,
-              scaleEnabled: true,
-              child: DragTarget<Block>(
-                onAcceptWithDetails: (details) {
-                  final viewport = _viewportKey.currentContext!
-                      .findRenderObject()! as RenderBox;
-                  final viewportPoint =
-                      viewport.globalToLocal(details.offset);
-                  final scenePoint =
-                      canvasScenePosition(_transformation, viewportPoint);
-                  ws.float(
-                    details.data,
-                    max(0, snapCanvasCoordinate(scenePoint.dx)),
-                    max(0, snapCanvasCoordinate(scenePoint.dy)),
-                  );
-                },
-                builder: (_, __, ___) => CustomPaint(
-                  painter: Weave(),
-                  child: SizedBox(
-                    width: 1600,
-                    height: 1200,
-                    child: Stack(children: [
-                      Positioned(
-                        left: 16,
-                        top: 16,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('When start is pressed'),
-                            BlockList(script),
-                          ],
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: InteractiveViewer(
+                    transformationController: _transformation,
+                    constrained: false,
+                    minScale: 0.25,
+                    maxScale: 2.5,
+                    boundaryMargin: const EdgeInsets.all(240),
+                    panEnabled: true,
+                    scaleEnabled: true,
+                    child: DragTarget<Block>(
+                      onAcceptWithDetails: (details) {
+                        final viewport =
+                            _viewportKey.currentContext!.findRenderObject()!
+                                as RenderBox;
+                        final viewportPoint =
+                            viewport.globalToLocal(details.offset);
+                        final scenePoint = canvasScenePosition(
+                          _transformation,
+                          viewportPoint,
+                        );
+                        ws.float(
+                          details.data,
+                          max(0, snapCanvasCoordinate(scenePoint.dx)),
+                          max(0, snapCanvasCoordinate(scenePoint.dy)),
+                        );
+                      },
+                      builder: (_, __, ___) => CustomPaint(
+                        painter: Weave(),
+                        child: SizedBox(
+                          width: _canvasSize.width,
+                          height: _canvasSize.height,
+                          child: Stack(children: [
+                            Positioned(
+                              left: 16,
+                              top: 16,
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text('When start is pressed'),
+                                  BlockList(script),
+                                ],
+                              ),
+                            ),
+                            for (final b in ws.blocks)
+                              if (b.at case (final x, final y))
+                                AnimatedPositioned(
+                                  key: ValueKey(b.id),
+                                  duration: const Duration(milliseconds: 220),
+                                  curve: Curves.easeOutCubic,
+                                  left: x,
+                                  top: y,
+                                  child: b.type == stackType
+                                      ? LooseStack(b)
+                                      : BlockView(b),
+                                ),
+                          ]),
                         ),
                       ),
-                      for (final b in ws.blocks)
-                        if (b.at case (final x, final y))
-                          AnimatedPositioned(
-                            key: ValueKey(b.id),
-                            duration: const Duration(milliseconds: 220),
-                            curve: Curves.easeOutCubic,
-                            left: x,
-                            top: y,
-                            child: b.type == stackType
-                                ? LooseStack(b)
-                                : BlockView(b),
-                          ),
-                    ]),
+                    ),
                   ),
                 ),
-              ),
+                Positioned(
+                  right: 16,
+                  bottom: 16,
+                  child: _CanvasMinimap(
+                    blocks: ws.blocks.where((b) => b.at != null).toList(),
+                    transformation: _transformation,
+                    viewportSize: _viewportKey.currentContext
+                            ?.findRenderObject() is RenderBox
+                        ? (_viewportKey.currentContext!.findRenderObject()!
+                                as RenderBox)
+                            .size
+                        : Size.zero,
+                    onTap: _jumpToScene,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
       ],
     );
   }
+}
+
+class _CanvasMinimap extends StatelessWidget {
+  const _CanvasMinimap({
+    required this.blocks,
+    required this.transformation,
+    required this.viewportSize,
+    required this.onTap,
+  });
+
+  final List<Block> blocks;
+  final TransformationController transformation;
+  final Size viewportSize;
+  final ValueChanged<Offset> onTap;
+
+  @override
+  Widget build(BuildContext context) => GestureDetector(
+        onTapDown: (details) {
+          const mapSize = Size(176, 132);
+          final point = details.localPosition;
+          onTap(Offset(
+            (point.dx / mapSize.width * _canvasSize.width)
+                .clamp(0, _canvasSize.width),
+            (point.dy / mapSize.height * _canvasSize.height)
+                .clamp(0, _canvasSize.height),
+          ));
+        },
+        child: Container(
+          width: 176,
+          height: 132,
+          decoration: BoxDecoration(
+            color: Theme.of(context).colorScheme.surface.withOpacity(0.94),
+            border: Border.all(color: Theme.of(context).colorScheme.outline),
+            borderRadius: BorderRadius.circular(8),
+            boxShadow: const [
+              BoxShadow(blurRadius: 8, color: Color(0x33000000)),
+            ],
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: CustomPaint(
+            painter: _CanvasMinimapPainter(
+              blocks: blocks,
+              transformation: transformation,
+              viewportSize: viewportSize,
+            ),
+          ),
+        ),
+      );
+}
+
+class _CanvasMinimapPainter extends CustomPainter {
+  const _CanvasMinimapPainter({
+    required this.blocks,
+    required this.transformation,
+    required this.viewportSize,
+  });
+
+  final List<Block> blocks;
+  final TransformationController transformation;
+  final Size viewportSize;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final sx = size.width / _canvasSize.width;
+    final sy = size.height / _canvasSize.height;
+    final blockPaint = Paint()..color = const Color(0xFF4C97FF);
+    for (final block in blocks) {
+      if (block.at case (final x, final y)) {
+        canvas.drawRect(
+          Rect.fromLTWH(x * sx, y * sy, 7, 4),
+          blockPaint,
+        );
+      }
+    }
+
+    if (viewportSize.isEmpty) return;
+    final topLeft = transformation.toScene(Offset.zero);
+    final bottomRight = transformation.toScene(
+      Offset(viewportSize.width, viewportSize.height),
+    );
+    final visible = Rect.fromPoints(topLeft, bottomRight).intersect(
+      Offset.zero & _canvasSize,
+    );
+    if (!visible.isEmpty) {
+      canvas.drawRect(
+        Rect.fromLTRB(
+          visible.left * sx,
+          visible.top * sy,
+          visible.right * sx,
+          visible.bottom * sy,
+        ),
+        Paint()
+          ..color = const Color(0xAAFFC53D)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _CanvasMinimapPainter oldDelegate) =>
+      oldDelegate.blocks != blocks ||
+      oldDelegate.transformation.value != transformation.value ||
+      oldDelegate.viewportSize != viewportSize;
 }
