@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'ir.dart';
 import 'language.dart';
 
@@ -53,9 +55,33 @@ class BytecodeInstruction {
 /// Immutable, deterministic instruction stream for one compiled program.
 class BytecodeProgram {
   BytecodeProgram(Iterable<BytecodeInstruction> instructions)
-      : instructions = List.unmodifiable(instructions);
+      : instructions = List.unmodifiable(instructions),
+        signature = _signature(instructions);
 
   final List<BytecodeInstruction> instructions;
+
+  /// Stable identity used to reject snapshots from a different instruction
+  /// stream, even when both programs happen to have the same instruction count.
+  final String signature;
+
+  static String _signature(Iterable<BytecodeInstruction> instructions) =>
+      jsonEncode([
+        for (final instruction in instructions)
+          {
+            'op': instruction.op.name,
+            'blockId': instruction.blockId,
+            'expression': instruction.expression?.toJson(),
+            'condition': instruction.condition?.toJson(),
+            'name': instruction.name,
+            'add': instruction.add,
+            'arguments': {
+              for (final entry in instruction.arguments.entries)
+                entry.key: entry.value.toJson(),
+            },
+            'jumpTarget': instruction.jumpTarget,
+            'loopStart': instruction.loopStart,
+          }
+      ]);
 }
 
 /// Lowers structured IR into flat control-flow instructions.
@@ -194,6 +220,7 @@ class LoopFrame {
 /// Complete VM-owned state at an instruction boundary.
 class MachineSnapshot {
   MachineSnapshot({
+    required this.programSignature,
     required this.programCounter,
     required Map<String, num> variables,
     required List<LoopFrame> loopFrames,
@@ -205,6 +232,7 @@ class MachineSnapshot {
         loopFrames = List.unmodifiable(loopFrames),
         trace = List.unmodifiable(trace);
 
+  final String programSignature;
   final int programCounter;
   final Map<String, num> variables;
   final List<LoopFrame> loopFrames;
@@ -258,7 +286,7 @@ class AnyamMachine {
       '<' => left < right,
       '>' => left > right,
       '==' => left == right,
-      _ => false,
+      _ => left == right,
     };
   }
 
@@ -394,6 +422,7 @@ class AnyamMachine {
   }
 
   MachineSnapshot snapshot() => MachineSnapshot(
+        programSignature: program.signature,
         programCounter: programCounter,
         variables: variables,
         loopFrames: _loopFrames,
@@ -405,6 +434,9 @@ class AnyamMachine {
 
   /// Restores all VM-owned state. Does not rewind turtle/extension side effects.
   void restore(MachineSnapshot snapshot) {
+    if (snapshot.programSignature != program.signature) {
+      throw ArgumentError('Snapshot belongs to a different bytecode program.');
+    }
     if (snapshot.programCounter < 0 ||
         snapshot.programCounter > program.instructions.length) {
       throw ArgumentError.value(
