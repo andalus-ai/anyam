@@ -133,8 +133,9 @@ class _AnyamProgramState extends State<AnyamProgram> {
           itemCount: traceCount,
           itemBuilder: (context, index) {
             final event = runtime.events[index];
-            final active = event.blockId == controller.currentBlockId &&
-                event.step == controller.steps;
+            final activeBlockId = inspectingHistory ? snapshot.blockId : controller.currentBlockId;
+            final activeStep = inspectingHistory ? snapshot.step : controller.steps;
+            final active = event.blockId == activeBlockId && event.step == activeStep;
             return ListTile(
               dense: true, selected: active,
               leading: Text('#' + event.step.toString()),
