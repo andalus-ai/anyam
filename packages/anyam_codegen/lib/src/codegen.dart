@@ -165,7 +165,9 @@ List<CodegenDiagnostic> validateTargetFeatures(
   void checkExpr(Expr expr, String blockId) {
     switch (expr) {
       case NumLit():
+        return;
       case VarRef():
+        requireFeature(CodegenFeature.variables, blockId);
         return;
       case Binary(:final left, :final right):
         requireFeature(CodegenFeature.binaryExpressions, blockId);
