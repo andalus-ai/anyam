@@ -5,12 +5,14 @@ import 'target.dart';
 import 'targets/python.dart';
 import 'targets/javascript.dart';
 import 'targets/dart.dart';
+import 'targets/flutter.dart';
 
 /// Add a language with targets['Lua'] = Target(...).
 final targets = <String, Target>{
   'Python': pythonTarget,
   'JavaScript': javascriptTarget,
   'Dart': dartTarget,
+  'Flutter': flutterTarget,
 };
 
 String generate(Program program, String language,
