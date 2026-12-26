@@ -1,0 +1,160 @@
+import 'package:anyam_core/anyam_core.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class RecordingTurtle implements Turtle {
+  final moves = <num>[];
+  final turns = <num>[];
+
+  @override
+  void move(num steps) => moves.add(steps);
+
+  @override
+  void turn(num degrees) => turns.add(degrees);
+
+  @override
+  void say(String text) {}
+
+  @override
+  Map<String, Object> get state => const {};
+}
+
+void main() {
+  group('bytecode compiler', () {
+    test('emits deterministic instructions with source block IDs', () {
+      final compiler = BytecodeCompiler();
+      final statements = <Stmt>[
+        Move('move-1', NumLit(12)),
+        If(
+          'if-1',
+          Compare(NumLit(1), '<', NumLit(2)),
+          [Turn('turn-1', NumLit(90))],
+          [Move('move-else', NumLit(3))],
+        ),
+      ];
+
+      final first = compiler.compile(statements);
+      final second = compiler.compile(statements);
+
+      expect(
+        first.instructions.map((instruction) => instruction.op),
+        second.instructions.map((instruction) => instruction.op),
+      );
+      expect(
+        first.instructions.map((instruction) => instruction.blockId),
+        second.instructions.map((instruction) => instruction.blockId),
+      );
+      expect(first.instructions.first.blockId, 'move-1');
+      expect(first.instructions[1].jumpTarget, 4);
+    });
+
+    test('flattens nested repeat and conditional control flow', () {
+      final program = BytecodeCompiler().compile([
+        Repeat('repeat', NumLit(3), [
+          Assign('increment', 'count', NumLit(1), add: true),
+          If(
+            'condition',
+            Compare(VarRef('count'), '<', NumLit(2)),
+            [Move('move', NumLit(5))],
+            [Turn('turn', NumLit(90))],
+          ),
+        ]),
+      ]);
+
+      expect(program.instructions.map((i) => i.op), [
+        BytecodeOp.loopEnter,
+        BytecodeOp.assign,
+        BytecodeOp.jumpIfFalse,
+        BytecodeOp.move,
+        BytecodeOp.jump,
+        BytecodeOp.turn,
+        BytecodeOp.loopNext,
+      ]);
+      expect(program.instructions.first.jumpTarget, 7);
+    });
+  });
+
+  group('AnyamMachine', () {
+    test('step executes at most one instruction and can resume', () {
+      final turtle = RecordingTurtle();
+      final machine = AnyamMachine(
+        BytecodeCompiler().compile([
+          Assign('set', 'x', NumLit(1), add: false),
+          Move('move', NumLit(8)),
+        ]),
+        turtle,
+      );
+
+      expect(machine.step(), MachineStatus.paused);
+      expect(machine.stepsExecuted, 1);
+      expect(machine.programCounter, 1);
+      expect(machine.variables['x'], 1);
+      expect(turtle.moves, isEmpty);
+
+      machine.resume();
+      expect(machine.status, MachineStatus.ready);
+      expect(machine.step(), MachineStatus.completed);
+      expect(machine.stepsExecuted, 2);
+      expect(turtle.moves, [8]);
+    });
+
+    test('snapshot restores program counter, variables, and loop frames', () {
+      final program = BytecodeCompiler().compile([
+        Repeat('repeat', NumLit(3), [
+          Assign('increment', 'count', NumLit(1), add: true),
+          Move('move', NumLit(4)),
+        ]),
+      ]);
+      final original = AnyamMachine(program, RecordingTurtle());
+
+      original.step(); // loopEnter
+      original.step(); // assign in first iteration
+      final snapshot = original.snapshot();
+
+      final restoredTurtle = RecordingTurtle();
+      final restored = AnyamMachine(program, restoredTurtle);
+      restored.restore(snapshot);
+      expect(restored.programCounter, snapshot.programCounter);
+      expect(restored.variables['count'], 1);
+      expect(restored.snapshot().loopFrames, hasLength(1));
+
+      expect(restored.run(), MachineStatus.completed);
+      expect(restored.variables['count'], 3);
+      expect(restoredTurtle.moves, [4, 4, 4]);
+    });
+
+    test('executes if/else and reports missing custom operations', () {
+      final turtle = RecordingTurtle();
+      final machine = AnyamMachine(
+        BytecodeCompiler().compile([
+          If(
+            'if',
+            Compare(NumLit(3), '>', NumLit(1)),
+            [Move('then', NumLit(2))],
+            [Turn('else', NumLit(90))],
+          ),
+          Custom('custom', 'missing.operation', const {}),
+        ]),
+        turtle,
+      );
+
+      expect(machine.run(), MachineStatus.failed);
+      expect(turtle.moves, [2]);
+      expect(turtle.turns, isEmpty);
+      expect(machine.diagnostic?.code, 'runtime_error');
+      expect(machine.diagnostic?.blockId, 'custom');
+    });
+
+    test('enforces instruction limit', () {
+      final machine = AnyamMachine(
+        BytecodeCompiler().compile([
+          Repeat('repeat', NumLit(10), [Move('move', NumLit(1))]),
+        ]),
+        RecordingTurtle(),
+        maxSteps: 2,
+      );
+
+      expect(machine.run(), MachineStatus.failed);
+      expect(machine.diagnostic?.code, 'step_limit_exceeded');
+    });
+  });
+}
