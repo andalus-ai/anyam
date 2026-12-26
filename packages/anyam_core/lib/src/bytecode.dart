@@ -1,0 +1,427 @@
+import 'ir.dart';
+import 'language.dart';
+
+/// Operations emitted by [BytecodeCompiler].
+enum BytecodeOp {
+  move,
+  turn,
+  assign,
+  custom,
+  jumpIfFalse,
+  jump,
+  loopEnter,
+  loopNext,
+}
+
+/// One immutable instruction. [blockId] maps execution back to its source block.
+class BytecodeInstruction {
+  const BytecodeInstruction({
+    required this.op,
+    required this.blockId,
+    this.expression,
+    this.condition,
+    this.name,
+    this.add = false,
+    this.arguments = const {},
+    this.jumpTarget,
+    this.loopStart,
+  });
+
+  final BytecodeOp op;
+  final String blockId;
+  final Expr? expression;
+  final Compare? condition;
+  final String? name;
+  final bool add;
+  final Map<String, Expr> arguments;
+  final int? jumpTarget;
+  final int? loopStart;
+
+  BytecodeInstruction withJumpTarget(int target) => BytecodeInstruction(
+        op: op,
+        blockId: blockId,
+        expression: expression,
+        condition: condition,
+        name: name,
+        add: add,
+        arguments: arguments,
+        jumpTarget: target,
+        loopStart: loopStart,
+      );
+}
+
+/// Immutable, deterministic instruction stream for one compiled program.
+class BytecodeProgram {
+  BytecodeProgram(Iterable<BytecodeInstruction> instructions)
+      : instructions = List.unmodifiable(instructions);
+
+  final List<BytecodeInstruction> instructions;
+}
+
+/// Lowers structured IR into flat control-flow instructions.
+class BytecodeCompiler {
+  BytecodeProgram compile(List<Stmt> statements) {
+    final code = <BytecodeInstruction>[];
+    _compileStatements(statements, code);
+    return BytecodeProgram(code);
+  }
+
+  void _compileStatements(
+      List<Stmt> statements, List<BytecodeInstruction> code) {
+    for (final statement in statements) {
+      switch (statement) {
+        case Move():
+          code.add(BytecodeInstruction(
+            op: BytecodeOp.move,
+            blockId: statement.blockId,
+            expression: statement.steps,
+          ));
+        case Turn():
+          code.add(BytecodeInstruction(
+            op: BytecodeOp.turn,
+            blockId: statement.blockId,
+            expression: statement.degrees,
+          ));
+        case Assign():
+          code.add(BytecodeInstruction(
+            op: BytecodeOp.assign,
+            blockId: statement.blockId,
+            expression: statement.value,
+            name: statement.name,
+            add: statement.add,
+          ));
+        case Custom():
+          code.add(BytecodeInstruction(
+            op: BytecodeOp.custom,
+            blockId: statement.blockId,
+            name: statement.op,
+            arguments: Map.unmodifiable(statement.args),
+          ));
+        case If():
+          final branchIndex = code.length;
+          code.add(BytecodeInstruction(
+            op: BytecodeOp.jumpIfFalse,
+            blockId: statement.blockId,
+            condition: statement.condition,
+          ));
+          _compileStatements(statement.then, code);
+          if (statement.orElse.isEmpty) {
+            code[branchIndex] =
+                code[branchIndex].withJumpTarget(code.length);
+          } else {
+            final endJumpIndex = code.length;
+            code.add(BytecodeInstruction(
+              op: BytecodeOp.jump,
+              blockId: statement.blockId,
+            ));
+            code[branchIndex] =
+                code[branchIndex].withJumpTarget(code.length);
+            _compileStatements(statement.orElse, code);
+            code[endJumpIndex] =
+                code[endJumpIndex].withJumpTarget(code.length);
+          }
+        case Repeat():
+          final enterIndex = code.length;
+          code.add(BytecodeInstruction(
+            op: BytecodeOp.loopEnter,
+            blockId: statement.blockId,
+            expression: statement.count,
+          ));
+          _compileStatements(statement.body, code);
+          code.add(BytecodeInstruction(
+            op: BytecodeOp.loopNext,
+            blockId: statement.blockId,
+            loopStart: enterIndex,
+          ));
+          code[enterIndex] =
+              code[enterIndex].withJumpTarget(code.length);
+      }
+    }
+  }
+}
+
+enum MachineStatus { ready, running, paused, completed, failed }
+
+class MachineTraceEvent {
+  const MachineTraceEvent({
+    required this.step,
+    required this.pc,
+    required this.blockId,
+    required this.op,
+  });
+
+  final int step;
+  final int pc;
+  final String blockId;
+  final BytecodeOp op;
+}
+
+class MachineDiagnostic {
+  const MachineDiagnostic({
+    required this.code,
+    required this.message,
+    required this.blockId,
+    required this.step,
+  });
+
+  final String code;
+  final String message;
+  final String blockId;
+  final int step;
+}
+
+class LoopFrame {
+  const LoopFrame({
+    required this.loopStart,
+    required this.remaining,
+    required this.total,
+    required this.blockId,
+  });
+
+  final int loopStart;
+  final int remaining;
+  final int total;
+  final String blockId;
+
+  LoopFrame decrement() => LoopFrame(
+        loopStart: loopStart,
+        remaining: remaining - 1,
+        total: total,
+        blockId: blockId,
+      );
+}
+
+/// Complete VM-owned state at an instruction boundary.
+class MachineSnapshot {
+  MachineSnapshot({
+    required this.programCounter,
+    required Map<String, num> variables,
+    required List<LoopFrame> loopFrames,
+    required this.status,
+    required this.stepsExecuted,
+    required List<MachineTraceEvent> trace,
+    this.diagnostic,
+  })  : variables = Map.unmodifiable(variables),
+        loopFrames = List.unmodifiable(loopFrames),
+        trace = List.unmodifiable(trace);
+
+  final int programCounter;
+  final Map<String, num> variables;
+  final List<LoopFrame> loopFrames;
+  final MachineStatus status;
+  final int stepsExecuted;
+  final List<MachineTraceEvent> trace;
+  final MachineDiagnostic? diagnostic;
+}
+
+/// Executes one bytecode instruction per [step] call.
+///
+/// The host supplies turtle capabilities and registered extension operations.
+/// Snapshots restore VM state only; external host effects require a separate
+/// host snapshot/restore contract.
+class AnyamMachine {
+  AnyamMachine(
+    this.program,
+    this.turtle, {
+    this.ops = const {},
+    this.maxSteps = 5000,
+  });
+
+  final BytecodeProgram program;
+  final Turtle turtle;
+  final Map<String, Op> ops;
+  final int maxSteps;
+
+  final variables = <String, num>{};
+  final _loopFrames = <LoopFrame>[];
+  final trace = <MachineTraceEvent>[];
+
+  int programCounter = 0;
+  int stepsExecuted = 0;
+  MachineStatus status = MachineStatus.ready;
+  MachineDiagnostic? diagnostic;
+
+  num _eval(Expr expression) => switch (expression) {
+        NumLit(:final value) => value,
+        VarRef(:final name) => variables[name] ?? 0,
+        Binary(:final left, :final op, :final right) => switch (op) {
+            '+' => _eval(left) + _eval(right),
+            '-' => _eval(left) - _eval(right),
+            _ => _eval(left) * _eval(right),
+          },
+      };
+
+  bool _evalCondition(Compare condition) {
+    final left = _eval(condition.left);
+    final right = _eval(condition.right);
+    return switch (condition.op) {
+      '<' => left < right,
+      '>' => left > right,
+      '==' => left == right,
+      _ => false,
+    };
+  }
+
+  /// Executes at most one instruction and yields in [MachineStatus.paused].
+  MachineStatus step() {
+    if (status == MachineStatus.completed || status == MachineStatus.failed) {
+      return status;
+    }
+    if (programCounter >= program.instructions.length) {
+      status = MachineStatus.completed;
+      return status;
+    }
+    final instruction = program.instructions[programCounter];
+    if (stepsExecuted >= maxSteps) {
+      diagnostic = MachineDiagnostic(
+        code: 'step_limit_exceeded',
+        message: 'Execution stopped after $maxSteps instructions.',
+        blockId: instruction.blockId,
+        step: stepsExecuted,
+      );
+      status = MachineStatus.failed;
+      return status;
+    }
+
+    final currentPc = programCounter;
+    stepsExecuted++;
+    trace.add(MachineTraceEvent(
+      step: stepsExecuted,
+      pc: currentPc,
+      blockId: instruction.blockId,
+      op: instruction.op,
+    ));
+
+    try {
+      switch (instruction.op) {
+        case BytecodeOp.move:
+          turtle.move(_eval(instruction.expression!));
+          programCounter++;
+        case BytecodeOp.turn:
+          turtle.turn(_eval(instruction.expression!));
+          programCounter++;
+        case BytecodeOp.assign:
+          final value = _eval(instruction.expression!);
+          final name = instruction.name!;
+          variables[name] =
+              (instruction.add ? variables[name] ?? 0 : 0) + value;
+          programCounter++;
+        case BytecodeOp.custom:
+          final operation = ops[instruction.name];
+          if (operation == null) {
+            throw StateError(
+                'No runtime implementation is registered for "${instruction.name}".');
+          }
+          operation.run(turtle, {
+            for (final entry in instruction.arguments.entries)
+              entry.key: _eval(entry.value),
+          });
+          programCounter++;
+        case BytecodeOp.jumpIfFalse:
+          programCounter = _evalCondition(instruction.condition!)
+              ? programCounter + 1
+              : instruction.jumpTarget!;
+        case BytecodeOp.jump:
+          programCounter = instruction.jumpTarget!;
+        case BytecodeOp.loopEnter:
+          final count = _eval(instruction.expression!).toInt();
+          if (count <= 0) {
+            programCounter = instruction.jumpTarget!;
+          } else {
+            _loopFrames.add(LoopFrame(
+              loopStart: programCounter,
+              remaining: count,
+              total: count,
+              blockId: instruction.blockId,
+            ));
+            programCounter++;
+          }
+        case BytecodeOp.loopNext:
+          if (_loopFrames.isEmpty ||
+              _loopFrames.last.loopStart != instruction.loopStart) {
+            throw StateError('Loop stack is inconsistent.');
+          }
+          final frame = _loopFrames.last.decrement();
+          if (frame.remaining > 0) {
+            _loopFrames[_loopFrames.length - 1] = frame;
+            programCounter = instruction.loopStart! + 1;
+          } else {
+            _loopFrames.removeLast();
+            programCounter++;
+          }
+      }
+      status = programCounter >= program.instructions.length
+          ? MachineStatus.completed
+          : MachineStatus.paused;
+    } catch (error) {
+      diagnostic = MachineDiagnostic(
+        code: 'runtime_error',
+        message: 'Execution failed: $error',
+        blockId: instruction.blockId,
+        step: stepsExecuted,
+      );
+      status = MachineStatus.failed;
+    }
+    return status;
+  }
+
+  /// Continues from the current program counter until completion or failure.
+  MachineStatus run() {
+    if (status == MachineStatus.completed || status == MachineStatus.failed) {
+      return status;
+    }
+    status = MachineStatus.running;
+    while (status == MachineStatus.running) {
+      if (programCounter >= program.instructions.length) {
+        status = MachineStatus.completed;
+      } else {
+        _executeForRun();
+      }
+    }
+    return status;
+  }
+
+  void _executeForRun() {
+    // Reuse the exact one-instruction transition, then keep running unless it
+    // reached a terminal state. step() itself always yields as paused.
+    final result = step();
+    if (result == MachineStatus.paused) status = MachineStatus.running;
+  }
+
+  /// Explicitly marks a ready/paused machine as ready to continue.
+  void resume() {
+    if (status == MachineStatus.paused) status = MachineStatus.ready;
+  }
+
+  MachineSnapshot snapshot() => MachineSnapshot(
+        programCounter: programCounter,
+        variables: variables,
+        loopFrames: _loopFrames,
+        status: status,
+        stepsExecuted: stepsExecuted,
+        trace: trace,
+        diagnostic: diagnostic,
+      );
+
+  /// Restores all VM-owned state. Does not rewind turtle/extension side effects.
+  void restore(MachineSnapshot snapshot) {
+    if (snapshot.programCounter < 0 ||
+        snapshot.programCounter > program.instructions.length) {
+      throw ArgumentError.value(
+          snapshot.programCounter, 'snapshot.programCounter');
+    }
+    programCounter = snapshot.programCounter;
+    variables
+      ..clear()
+      ..addAll(snapshot.variables);
+    _loopFrames
+      ..clear()
+      ..addAll(snapshot.loopFrames);
+    status = snapshot.status;
+    stepsExecuted = snapshot.stepsExecuted;
+    trace
+      ..clear()
+      ..addAll(snapshot.trace);
+    diagnostic = snapshot.diagnostic;
+  }
+}
