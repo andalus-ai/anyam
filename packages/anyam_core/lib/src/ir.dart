@@ -69,11 +69,21 @@ class Repeat extends Stmt {
 }
 
 class Program {
-  Program(this.body);
+  Program(this.body, [this.handlers = const []]);
   final List<Stmt> body;
+  final List<EventHandler> handlers;
   Map<String, Object> toJson() => {
         'version': 1,
         'onStart': [for (final s in body) s.toJson()],
+        if (handlers.isNotEmpty)
+          'on': [
+            for (final h in handlers)
+              {
+                'event': h.event,
+                'blockId': h.blockId,
+                'body': [for (final s in h.body) s.toJson()]
+              }
+          ],
       };
 }
 
@@ -110,4 +120,10 @@ class Custom extends Stmt {
         'blockId': blockId,
         'args': {for (final e in args.entries) e.key: e.value.toJson()},
       };
+}
+
+class EventHandler {
+  EventHandler(this.blockId, this.event, this.body);
+  final String blockId, event;
+  final List<Stmt> body;
 }

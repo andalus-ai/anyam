@@ -22,11 +22,11 @@ class TemplateManifest {
   factory TemplateManifest.fromFile(File file) {
     final decoded = jsonDecode(file.readAsStringSync());
     if (decoded is! Map<String, dynamic>) {
-      throw FormatException('Template manifest must be a JSON object.');
+      throw const FormatException('Template manifest must be a JSON object.');
     }
     final rawVariables = decoded['variables'];
     if (rawVariables is! Map<String, dynamic>) {
-      throw FormatException('Template manifest must declare a variables object.');
+      throw const FormatException('Template manifest must declare a variables object.');
     }
     final variables = <String, TemplateVariable>{};
     for (final entry in rawVariables.entries) {

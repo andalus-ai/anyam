@@ -22,8 +22,9 @@ class Palette extends ConsumerWidget {
               child: FilledButton(
                 style: FilledButton.styleFrom(
                     backgroundColor: Color(d.color)),
-                onPressed: () =>
-                    ws.drop(ws.create(d.type), index: ws.blocks.length),
+                onPressed: () => d.kind == 'event'
+                    ? ws.float(ws.create(d.type), 360, 16)
+                    : ws.drop(ws.create(d.type), index: ws.blocks.length),
                 child: Text(d.type),
               ),
             ),

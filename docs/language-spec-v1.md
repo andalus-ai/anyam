@@ -146,3 +146,7 @@ A v1 implementation is conformant when:
 - interpreter and generators consume the same validated IR;
 - unsupported generator features produce explicit diagnostics;
 - migration tests cover each supported prior schema.
+
+## Implemented events
+
+`clicked` is a hat block. Its handlers are stored under `on` in the IR. They run after Start finishes, share its variables and turtle, and clicks during a run are ignored.

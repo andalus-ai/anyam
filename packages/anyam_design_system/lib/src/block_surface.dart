@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'block_layout.dart';
 import 'shapes.dart';
 import 'tokens.dart';
 
@@ -73,6 +74,27 @@ class _BlockSurfaceState extends State<BlockSurface> {
           child: content,
         ),
       ),
+  Widget build(BuildContext context) {
+    const metrics = BlockLayoutMetrics.standard;
+    return CustomPaint(
+      painter: BlockPainter(shape, color, active),
+      child: child == null
+          ? SizedBox(height: metrics.headerHeight, child: header)
+          : IntrinsicWidth(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(height: metrics.headerHeight, child: header),
+                  Padding(
+                    padding: EdgeInsets.only(
+                      left: metrics.cavityContentInset,
+                    ),
+                    child: child,
+                  ),
+                  SizedBox(height: metrics.cavityBottomSpacing),
+                ],
+              ),
+            ),
     );
   }
 }

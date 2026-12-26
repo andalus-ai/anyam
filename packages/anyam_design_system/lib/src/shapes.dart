@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'tokens.dart';
+import 'block_layout.dart';
 
 enum BlockShapeKind { statement, statementContainer, reporter, boolean }
 
@@ -69,6 +70,7 @@ Path _container(Size size) => _outline(size, cavity: true);
 /// Statement outlines reserve connector depth inside [size], so the painter
 /// never draws outside its own layout bounds or relies on parent overflow.
 Path _outline(Size size, {required bool cavity}) {
+  const m = BlockLayoutMetrics.standard;
   final width = size.width;
   final bodyBottom = size.height - BlockGeometry.connectorDepth;
   const connector = BlockGeometry.connectorWidth;
@@ -80,6 +82,10 @@ Path _outline(Size size, {required bool cavity}) {
     ..lineTo(connector + 2, depth)
     ..lineTo(connector + 16, depth)
     ..lineTo(connector + 20, 0)
+    ..lineTo(m.topNotchStart, 0)
+    ..lineTo(m.topNotchOuter, m.notchDepth)
+    ..lineTo(m.topNotchInner, m.notchDepth)
+    ..lineTo(m.topNotchEnd, 0)
     ..lineTo(width, 0);
 
   if (cavity) {
@@ -104,7 +110,32 @@ Path _outline(Size size, {required bool cavity}) {
     ..close();
 }
 
+      ..lineTo(width, m.headerHeight)
+      ..lineTo(m.cavityNotchStart, m.headerHeight)
+      ..lineTo(m.cavityNotchOuter, m.headerHeight + m.notchDepth)
+      ..lineTo(m.cavityNotchInner, m.headerHeight + m.notchDepth)
+      ..lineTo(m.cavityNotchEnd, m.headerHeight)
+      ..lineTo(m.cavityContentInset - 2, m.headerHeight)
+      ..lineTo(m.cavityContentInset - 2, height - m.cavityBottomSpacing)
+      ..lineTo(width, height - m.cavityBottomSpacing);
+  }
+
+  return path
+    ..lineTo(width, height)
+    ..lineTo(m.topNotchEnd, height)
+    ..lineTo(m.topNotchInner, height + m.notchDepth)
+    ..lineTo(m.topNotchOuter, height + m.notchDepth)
+    ..lineTo(m.topNotchStart, height)
+    ..lineTo(0, height)
+    ..close();
+}
+
+Path _hat(Size size) => Path.combine(PathOperation.union, _container(size),
+    Path()..addOval(const Rect.fromLTWH(0, -8, 80, 16)));
+
 final shapeRegistry = ShapeRegistry([
+  BlockShape(id: 'hat', kind: BlockShapeKind.statementContainer,
+      buildPath: _hat),
   BlockShape(id: 'stack', kind: BlockShapeKind.statement,
       buildPath: _statement),
   BlockShape(id: 'cavity', kind: BlockShapeKind.statementContainer,
@@ -127,9 +158,13 @@ class BlockPainter extends CustomPainter {
   final bool active;
   final bool hovered;
 
+  Path pathFor(Size size) => shapeRegistry[shape].buildPath(size);
+
+  bool containsPoint(Offset position, Size size) => pathFor(size).contains(position);
+
   @override
   void paint(Canvas canvas, Size size) {
-    final path = shapeRegistry[shape].buildPath(size);
+    final path = pathFor(size);
     canvas.drawPath(path, Paint()..color = Color(color));
     if (hovered && !active) {
       canvas.drawPath(
