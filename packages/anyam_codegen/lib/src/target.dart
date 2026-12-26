@@ -38,7 +38,7 @@ class CodegenDiagnostic {
 
 /// A generation failure that can be surfaced by the editor or CLI.
 class CodegenException implements Exception {
-  const CodegenException(this.diagnostic) : diagnostics = const [];
+  CodegenException(this.diagnostic) : diagnostics = [diagnostic];
 
   CodegenException.multiple(List<CodegenDiagnostic> values)
       : diagnostics = List.unmodifiable(values),
