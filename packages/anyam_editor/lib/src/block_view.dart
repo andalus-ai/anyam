@@ -32,42 +32,6 @@ class BlockView extends ConsumerWidget {
           onPressed: () => ws.remove(block.id),
         ),
     ]);
-    Widget surface(Widget head, [String? slot]) => BlockSurface(
-        shape: def.shape,
-        color: def.color,
-        active: ws.active == block.id,
-        header: head,
-        child: slot == null
-            ? null
-            : BlockList(block.slots[slot]!, parent: block.id, slot: slot));
-    final view = def.kind != 'statement'
-        ? CustomPaint(
-            painter: BlockPainter(def.shape, def.color, false),
-            child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: header))
-        : def.slots.isEmpty
-            ? surface(header)
-            : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                for (final slot in def.slots)
-                  surface(
-                      slot == def.slots.first
-                          ? header
-                          : Padding(
-                              padding: const EdgeInsets.all(14),
-                              child: Text(slot, style: _white)),
-                      slot),
-              ]);
-    return BlockPathHitTest(
-      shape: def.shape,
-      child: Draggable<Block>(
-        data: block,
-        feedback: Material(
-            type: MaterialType.transparency,
-            child: Chip(label: Text(block.type))),
-        childWhenDragging: Opacity(opacity: .4, child: view),
-        child: view,
-      ),
 
     final body = def.slots.isEmpty
         ? null
@@ -129,20 +93,23 @@ class BlockView extends ConsumerWidget {
             ),
           );
 
-    return Draggable<Block>(
-      data: block,
-      // Keep the grabbed point under the pointer instead of jumping the
-      // preview's center to the cursor when dragging begins.
-      dragAnchorStrategy: pointerDragAnchorStrategy,
-      feedback: Material(
-        type: MaterialType.transparency,
-        child: Opacity(opacity: 0.92, child: preview),
-      ),
-      childWhenDragging: Opacity(
-        opacity: BlockInteraction.disabledOpacity,
+    return BlockPathHitTest(
+      shape: def.shape,
+      child: Draggable<Block>(
+        data: block,
+        // Preserve the point grabbed by the pointer for both the preview and
+        // the eventual canvas drop position.
+        dragAnchorStrategy: pointerDragAnchorStrategy,
+        feedback: Material(
+          type: MaterialType.transparency,
+          child: Opacity(opacity: 0.92, child: preview),
+        ),
+        childWhenDragging: Opacity(
+          opacity: BlockInteraction.disabledOpacity,
+          child: view,
+        ),
         child: view,
       ),
-      child: view,
     );
   }
 
