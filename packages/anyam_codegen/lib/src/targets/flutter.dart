@@ -5,8 +5,8 @@ const flutterTarget = Target({
   'turn': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nruntime.turtle.turn({{n}});",
   'set': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nv_{{name}} = {{n}};\nruntime.recordVariable('{{blockId}}', '{{name}}', v_{{name}}, controller.steps);",
   'add': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nv_{{name}} += {{n}};\nruntime.recordVariable('{{blockId}}', '{{name}}', v_{{name}}, controller.steps);",
-  'repeat': "for (var i{{d}} = 0; i{{d}} < ({{n}}).toInt(); i{{d}}++) {\nif (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\n{{body}}\n}",
-  'if': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nif ({{c}}) {\n{{body}}\n}",
+  'repeat': "for (var i{{d}} = 0, total{{d}} = ({{n}}).toInt(); i{{d}} < total{{d}}; i{{d}}++) {\nif (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nruntime.recordLoop('{{blockId}}', i{{d}} + 1, total{{d}}, controller.steps);\n{{body}}\n}",
+  'if': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nif (runtime.recordDecision('{{blockId}}', '{{c}}', ({{c}}), controller.steps)) {\n{{body}}\n}",
   'else': 'else {\n{{body}}\n}',
   'visit': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');",
   'decl': "  num v_{{name}} = 0;\nruntime.variables['{{name}}'] = v_{{name}};",
@@ -79,6 +79,26 @@ class _AnyamProgramState extends State<AnyamProgram> {
               for (final event in runtime.variableEvents.reversed.take(5))
                 Text('#' + event.step.toString() + ' ' + event.blockId + ': ' +
                   event.name + ' = ' + event.value.toString()),
+            ]),
+          )),
+        if (runtime.decisionEvents.isNotEmpty)
+          Card(child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Conditions', style: TextStyle(fontWeight: FontWeight.bold)),
+              for (final event in runtime.decisionEvents.reversed.take(5))
+                Text('#' + event.step.toString() + ' ' + event.blockId + ': ' +
+                  event.expression + ' → ' + (event.result ? 'true' : 'false')),
+            ]),
+          )),
+        if (runtime.loopEvents.isNotEmpty)
+          Card(child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Loops', style: TextStyle(fontWeight: FontWeight.bold)),
+              for (final event in runtime.loopEvents.reversed.take(5))
+                Text('#' + event.step.toString() + ' ' + event.blockId +
+                  ': iteration ' + event.iteration.toString() + '/' + event.total.toString()),
             ]),
           )),
         if (controller.diagnostic != null)
@@ -257,10 +277,28 @@ class AnyamVariableEvent {
   final num value;
 }
 
+class AnyamDecisionEvent {
+  const AnyamDecisionEvent({required this.step, required this.blockId, required this.expression, required this.result});
+  final int step;
+  final String blockId;
+  final String expression;
+  final bool result;
+}
+
+class AnyamLoopEvent {
+  const AnyamLoopEvent({required this.step, required this.blockId, required this.iteration, required this.total});
+  final int step;
+  final String blockId;
+  final int iteration;
+  final int total;
+}
+
 class AnyamRuntime {
   final List<AnyamTraceEvent> events = [];
   final Map<String, num> variables = {};
   final List<AnyamVariableEvent> variableEvents = [];
+  final List<AnyamDecisionEvent> decisionEvents = [];
+  final List<AnyamLoopEvent> loopEvents = [];
   final AnyamTurtle turtle = AnyamTurtle();
   void visit(String blockId) {
     events.add(AnyamTraceEvent(step: events.length + 1, blockId: blockId));
@@ -271,10 +309,23 @@ class AnyamRuntime {
       step: step, blockId: blockId, name: name, value: value,
     ));
   }
+  bool recordDecision(String blockId, String expression, bool result, int step) {
+    decisionEvents.add(AnyamDecisionEvent(
+      step: step, blockId: blockId, expression: expression, result: result,
+    ));
+    return result;
+  }
+  void recordLoop(String blockId, int iteration, int total, int step) {
+    loopEvents.add(AnyamLoopEvent(
+      step: step, blockId: blockId, iteration: iteration, total: total,
+    ));
+  }
   void reset() {
     events.clear();
     variables.clear();
     variableEvents.clear();
+    decisionEvents.clear();
+    loopEvents.clear();
     turtle.reset();
   }
 }
