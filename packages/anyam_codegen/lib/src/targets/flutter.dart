@@ -81,7 +81,7 @@ class _AnyamProgramState extends State<AnyamProgram> {
             const Text('Timeline', style: TextStyle(fontWeight: FontWeight.bold)),
             const Spacer(),
             IconButton(tooltip: 'Previous state', onPressed: controller.isActive || !runtime.canSelectPrevious ? null : () { setState(() => runtime.selectSnapshot(runtime.selectedSnapshotIndex - 1)); }, icon: const Icon(Icons.chevron_left)),
-            Text((runtime.selectedSnapshotIndex + 1).toString() + ' / ' + runtime.snapshots.length.toString()),
+            Text(runtime.snapshots.isEmpty ? '0 / 0' : (runtime.selectedSnapshotIndex + 1).toString() + ' / ' + runtime.snapshots.length.toString()),
             IconButton(tooltip: 'Next state', onPressed: controller.isActive || !runtime.canSelectNext ? null : () { setState(() => runtime.selectSnapshot(runtime.selectedSnapshotIndex + 1)); }, icon: const Icon(Icons.chevron_right)),
             TextButton(onPressed: controller.isActive || !inspectingHistory ? null : () { setState(runtime.showLive); }, child: const Text('Live')),
           ]),
@@ -133,8 +133,8 @@ class _AnyamProgramState extends State<AnyamProgram> {
           itemCount: traceCount,
           itemBuilder: (context, index) {
             final event = runtime.events[index];
-            final activeBlockId = inspectingHistory ? snapshot.blockId : controller.currentBlockId;
-            final activeStep = inspectingHistory ? snapshot.step : controller.steps;
+            final activeBlockId = inspectingHistory ? snapshot!.blockId : controller.currentBlockId;
+            final activeStep = inspectingHistory ? snapshot!.step : controller.steps;
             final active = event.blockId == activeBlockId && event.step == activeStep;
             return ListTile(
               dense: true, selected: active,
