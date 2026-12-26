@@ -1,12 +1,27 @@
 /// A target's templates and formatting conventions.
 class Target {
   const Target(this.templates, this.indent,
-      {this.emptyBody = '', this.indentBody = false});
+      {this.emptyBody = '', this.indentBody = false, this.supportedFeatures});
 
   final Map<String, String> templates;
   final String indent, emptyBody;
   final bool indentBody;
+
+  /// Features accepted by this target. Null preserves legacy unchecked behavior.
+  final Set<CodegenFeature>? supportedFeatures;
 }
+
+/// Language-level constructs a source-generation target can emit.
+enum CodegenFeature {
+  movement,
+  variables,
+  binaryExpressions,
+  conditionals,
+  repeat,
+  eventHandlers,
+  customOperations,
+}
+
 
 /// Stable, validated diagnostic emitted by a source generator.
 class CodegenDiagnostic {
@@ -23,9 +38,14 @@ class CodegenDiagnostic {
 
 /// A generation failure that can be surfaced by the editor or CLI.
 class CodegenException implements Exception {
-  const CodegenException(this.diagnostic);
+  const CodegenException(this.diagnostic) : diagnostics = const [];
+
+  CodegenException.multiple(List<CodegenDiagnostic> values)
+      : diagnostics = List.unmodifiable(values),
+        diagnostic = values.first;
 
   final CodegenDiagnostic diagnostic;
+  final List<CodegenDiagnostic> diagnostics;
 
   @override
   String toString() => diagnostic.message;
