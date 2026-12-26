@@ -27,9 +27,10 @@ class BlockView extends ConsumerWidget {
           Text('$part ', style: _white),
       if (def.kind == 'statement')
         IconButton(
-            tooltip: 'Delete block',
-            icon: const Icon(Icons.close, size: 16, color: Colors.white),
-            onPressed: () => ws.remove(block.id)),
+          tooltip: 'Delete block',
+          icon: const Icon(Icons.close, size: 16, color: Colors.white),
+          onPressed: () => ws.remove(block.id),
+        ),
     ]);
     Widget surface(Widget head, [String? slot]) => BlockSurface(
         shape: def.shape,
@@ -67,6 +68,78 @@ class BlockView extends ConsumerWidget {
         childWhenDragging: Opacity(opacity: .4, child: view),
         child: view,
       ),
+
+    final body = def.slots.isEmpty
+        ? null
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final slot in def.slots)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (slot != def.slots.first)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                        child: Text(slot, style: _white),
+                      ),
+                    BlockList(
+                      block.slots[slot]!,
+                      parent: block.id,
+                      slot: slot,
+                    ),
+                  ],
+                ),
+            ],
+          );
+
+    final view = def.kind == 'statement'
+        ? BlockSurface(
+            shape: def.shape,
+            color: def.color,
+            active: ws.active == block.id,
+            header: header,
+            child: body,
+          )
+        : CustomPaint(
+            painter: BlockPainter(def.shape, def.color, false),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: header,
+            ),
+          );
+
+    final preview = def.kind == 'statement'
+        ? BlockSurface(
+            shape: def.shape,
+            color: def.color,
+            active: true,
+            header: header,
+            child: def.slots.isEmpty
+                ? null
+                : const SizedBox(width: 112, height: 24),
+          )
+        : CustomPaint(
+            painter: BlockPainter(def.shape, def.color, true),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 14),
+              child: header,
+            ),
+          );
+
+    return Draggable<Block>(
+      data: block,
+      feedback: Material(
+        type: MaterialType.transparency,
+        child: Opacity(opacity: 0.92, child: preview),
+      ),
+      childWhenDragging: Opacity(
+        opacity: BlockInteraction.disabledOpacity,
+        child: view,
+      ),
+      child: view,
     );
   }
 
@@ -76,19 +149,21 @@ class BlockView extends ConsumerWidget {
       key: ValueKey('${block.id}.$name.${ws.revision}'),
       value: block.values[name]!,
       options: def.options[name],
-      onChanged: (v) => ws.edit(block.id, name, v));
+      onChanged: (value) => ws.edit(block.id, name, value),
+    );
     if (connector == null) return field;
     final plugged = block.inputs[name];
     return Socket(
       accepts: (candidate) => ws.canPlug(candidate, block.id, name),
-      onDrop: (b) => ws.plug(b, block.id, name),
+      onDrop: (candidate) => ws.plug(candidate, block.id, name),
       child: plugged != null
           ? BlockView(plugged, key: ValueKey(plugged.id))
           : connector.kind == ConnectorKind.reporter
               ? field
               : CustomPaint(
                   painter: BlockPainter('boolean', 0xFF6E2A3C, false),
-                  child: const SizedBox(width: 70, height: 28)),
+                  child: const SizedBox(width: 70, height: 28),
+                ),
     );
   }
 }

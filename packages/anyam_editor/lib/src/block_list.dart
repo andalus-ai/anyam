@@ -21,24 +21,31 @@ class BlockList extends ConsumerWidget {
         _gap(ref, blocks.length),
       ]);
 
-  Widget _gap(WidgetRef ref, int i) {
-    const metrics = BlockLayoutMetrics.standard;
-    return DragTarget<Block>(
-      onWillAcceptWithDetails: (d) =>
-          ref.read(workspace).isStatement(d.data),
-      onAcceptWithDetails: (d) => ref
-          .read(workspace)
-          .drop(d.data, parent: parent, slot: slot, index: i),
-      builder: (_, over, __) => Container(
-        key: ValueKey('gap-$parent-$slot-$i'),
-        width: 160,
-        height: over.isNotEmpty
-            ? metrics.activeDropTargetHeight
-            : (i == blocks.length
-                ? metrics.dropTargetHeight
-                : metrics.stackGap),
-        color: over.isNotEmpty ? const Color(0x66FFC53D) : null,
-      ),
-    );
-  }
+  Widget _gap(WidgetRef ref, int i) => DragTarget<Block>(
+        onWillAcceptWithDetails: (details) => ref.read(workspace).canDrop(
+          details.data,
+          parent: parent,
+          slot: slot,
+        ),
+        onAcceptWithDetails: (details) => ref
+            .read(workspace)
+            .drop(details.data, parent: parent, slot: slot, index: i),
+        builder: (_, candidates, rejected, ) => AnimatedContainer(
+          key: ValueKey('gap-$parent-$slot-$i'),
+          duration: const Duration(milliseconds: 120),
+          curve: Curves.easeOut,
+          width: BlockGeometry.minimumBlockWidth,
+          height: candidates.isNotEmpty || rejected.isNotEmpty
+              ? BlockGeometry.activeDropGapHeight
+              : BlockGeometry.dropGapHeight,
+          decoration: BoxDecoration(
+            color: candidates.isNotEmpty
+                ? BlockInteraction.dropTargetFill
+                : rejected.isNotEmpty
+                    ? BlockInteraction.invalidDropFill
+                    : Colors.transparent,
+            borderRadius: BorderRadius.circular(4),
+          ),
+        ),
+      );
 }

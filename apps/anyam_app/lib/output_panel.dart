@@ -1,3 +1,4 @@
+import 'package:anyam_design_system/anyam_design_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:anyam_lessons/anyam_lessons.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -12,8 +13,11 @@ class OutputPanel extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ws = ref.watch(workspace);
     String code;
+    var lines = <String, Set<int>>{};
     try {
-      code = generate(ws.registry.compile(ws.blocks), ws.language, ws.registry.ops);
+      final out = generateMapped(ws.registry.compile(ws.blocks), ws.language, ws.registry.ops);
+      code = out.code;
+      lines = out.lines;
     } on CompileError catch (e) {
       code = e.message;
     }
@@ -31,10 +35,13 @@ class OutputPanel extends ConsumerWidget {
         items: [
           const DropdownMenuItem(value: null, child: Text('Free drawing')),
           for (final c in challenges)
-            DropdownMenuItem(value: c, child: Text(c.title)),
+            DropdownMenuItem(value: c, child: Text(
+                  '${ws.completed.contains(c.id) ? '✓ ' : ''}${c.title}')),
         ],
         onChanged: ws.choose,
       ),
+      Text('${challenges.where((c) => ws.completed.contains(c.id)).length}'
+          ' of ${challenges.length} solved'),
       if (ws.challenge != null)
         Text(ws.solved ? 'Solved!' : ws.challenge!.hint),
       SegmentedButton<String>(
@@ -51,8 +58,7 @@ class OutputPanel extends ConsumerWidget {
           color: Colors.white,
           child: SingleChildScrollView(
               padding: const EdgeInsets.all(12),
-              child: SelectableText(code,
-                  style: const TextStyle(fontFamily: 'monospace'))),
+              child: CodeView(code, highlighted: lines[ws.active] ?? const {})),
         ),
       ),
     ]);

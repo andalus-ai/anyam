@@ -29,5 +29,15 @@ The legacy `shapes` map remains exported for existing integrations. New code
 should use `shapeRegistry` so it can inspect shape metadata as well as build
 paths.
 
+## Theme and geometry
+
+Use `BlockPalette` for consistent category colors, `BlockGeometry` for
+shared connector/socket/surface dimensions, and `BlockInteraction` for
+selection and drop-target styling. These are presentation tokens and do not
+change block definitions or language semantics.
+
+The package exports `anyamLightTheme` and `anyamDarkTheme`; `anyamTheme`
+remains an alias for the light theme for backwards compatibility.
+
 SVG source assets live in `assets/blocks/shapes`; block glyphs live in
 `assets/blocks/icons`. Keep asset IDs aligned with registry IDs.

@@ -88,10 +88,21 @@ class Workspace extends ChangeNotifier implements Turtle {
   void remove(String id) =>
       _commit(_map(blocks, (b) => b.id == id ? null : b));
 
+  /// Whether a statement block can be inserted at this exact destination.
+  /// This is shared by drag feedback and [drop] so invalid moves never appear
+  /// as valid snap targets.
+  bool canDrop(Block block, {String? parent, String slot = 'body'}) {
+    if (!isStatement(block)) return false;
+    if (parent == null) return true;
+    if (contains(block, parent)) return false;
+    final target = _find(blocks, parent);
+    return target != null && registry[target.type].slots.contains(slot);
+  }
+
   /// Insert or move [block]. A null [parent] means the top level.
   void drop(Block block,
       {String? parent, String slot = 'body', required int index}) {
-    if (!isStatement(block)) return;
+    if (!canDrop(block, parent: parent, slot: slot)) return;
     final moving = block.type == stackType ? block.slots['body']! : [block];
     if (parent != null && contains(block, parent)) return;
     List<Block> place(List<Block> list) {
@@ -166,6 +177,28 @@ class Workspace extends ChangeNotifier implements Turtle {
 
   Challenge? challenge;
   bool solved = false;
+  static const _progressKey = 'anyam.completed';
+  final completed = <String>{}; // challenge ids solved on this device
+
+  Future<void> restoreProgress() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      completed.addAll(prefs.getStringList(_progressKey) ?? const []);
+      notifyListeners();
+    } catch (_) {
+      // Progress is optional; the editor works without storage.
+    }
+  }
+
+  Future<void> _saveProgress() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_progressKey, completed.toList()..sort());
+    } catch (_) {
+      error = 'Your progress could not be saved.';
+      notifyListeners();
+    }
+  }
   void choose(Challenge? next) {
     challenge = next;
     solved = false;
@@ -391,6 +424,7 @@ class Workspace extends ChangeNotifier implements Turtle {
         for (final (a, b) in lines) ((a.dx, a.dy), (b.dx, b.dy))
       ];
       solved = done && (challenge?.matches(drawn) ?? false);
+      if (solved && completed.add(challenge!.id)) _saveProgress();
     } catch (e) {
       error = 'Execution failed: $e';
     }
