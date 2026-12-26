@@ -30,10 +30,11 @@ void main() {
     expect(source, contains("runtime.recordVariable('set-steps', 'steps', v_steps, controller.steps);"));
     expect(source, contains('v_steps += 2;'));
     expect(source, contains("runtime.recordVariable('increment-steps', 'steps', v_steps, controller.steps);"));
-    expect(source, contains('for (var i0 = 0; i0 < (3).toInt(); i0++)'));
+    expect(source, contains('for (var i0 = 0, total0 = (3).toInt(); i0 < total0; i0++)'));
+    expect(source, contains("runtime.recordLoop('repeat-draw', i0 + 1, total0, controller.steps);"));
     expect(source, contains('runtime.turtle.move(v_steps);'));
     expect(source, contains('runtime.turtle.turn(90);'));
-    expect(source, contains('if (v_steps > 0)'));
+    expect(source, contains("if (runtime.recordDecision('if-check', 'v_steps > 0', (v_steps > 0), controller.steps))"));
     expect(source, contains('class AnyamRuntime'));
     expect(source, contains('class AnyamExecutionController extends ChangeNotifier'));
     expect(source, contains('enum AnyamExecutionStatus'));
@@ -52,6 +53,12 @@ void main() {
     expect(source, contains('await Future<void>.delayed(Duration.zero)'));
     expect(source, contains('class AnyamTraceEvent'));
     expect(source, contains('class AnyamVariableEvent'));
+    expect(source, contains('class AnyamDecisionEvent'));
+    expect(source, contains('class AnyamLoopEvent'));
+    expect(source, contains('bool recordDecision(String blockId, String expression, bool result, int step)'));
+    expect(source, contains('void recordLoop(String blockId, int iteration, int total, int step)'));
+    expect(source, contains("const Text('Conditions'"));
+    expect(source, contains("const Text('Loops'"));
     expect(source, contains('final Map<String, num> variables = {};'));
     expect(source, contains('final List<AnyamVariableEvent> variableEvents = [];'));
     expect(source, contains('void recordVariable(String blockId, String name, num value, int step)'));
