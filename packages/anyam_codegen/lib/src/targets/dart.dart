@@ -32,4 +32,4 @@ void main() {
 {{body}}
 }
 ''',
-  }, '  ', indentBody: true);
+  }, '  ', indentBody: true, supportedFeatures: {CodegenFeature.movement, CodegenFeature.variables, CodegenFeature.binaryExpressions, CodegenFeature.conditionals, CodegenFeature.repeat, CodegenFeature.eventHandlers, CodegenFeature.customOperations});
