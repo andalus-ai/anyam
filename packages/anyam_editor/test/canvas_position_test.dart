@@ -35,4 +35,20 @@ void main() {
       transform.dispose();
     });
   });
+
+  group('canvasFitTransform', () {
+    test('fits the complete scene inside the viewport', () {
+      final transform = canvasFitTransform(const Size(800, 600));
+      final topLeft = MatrixUtils.transformPoint(transform, Offset.zero);
+      final bottomRight = MatrixUtils.transformPoint(
+        transform,
+        const Offset(1600, 1200),
+      );
+
+      expect(topLeft.dx, closeTo(16, 0.001));
+      expect(topLeft.dy, closeTo(16, 0.001));
+      expect(bottomRight.dx, lessThanOrEqualTo(784.001));
+      expect(bottomRight.dy, lessThanOrEqualTo(584.001));
+    });
+  });
 }
