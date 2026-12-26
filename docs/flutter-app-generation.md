@@ -82,6 +82,15 @@ show the expression and true/false result; repeat loops expose the current
 iteration and total count. These events are also associated with source blocks
 and execution steps. Execution yields between
 steps so the UI can process controls.
+
+The generated runtime also captures immutable inspection snapshots after variable
+updates, condition decisions, repeat iterations, and turtle movement/turning.
+The Timeline controls navigate previous and next snapshots and return to Live.
+While inspecting a historical snapshot, the Variables panel, trace history,
+condition/loop records, and turtle drawing are rendered from that snapshot.
+Timeline navigation is disabled while execution is active. This is inspection
+only: selecting a historical snapshot does not rewind the interpreter or make
+the program resumable from that point. Reset clears the snapshot history.
 Reset requests cooperative cancellation at the next statement boundary and
 clears the drawing, trace, variable values, variable-change history, condition history, and loop history. The generated controller also enforces a 5,000-step
 limit and reports runtime exceptions or step-limit failures with the current
