@@ -1,6 +1,14 @@
 name: ci
 on: [push, pull_request]
 jobs:
+  test-core:
+    runs-on: ubuntu-latest
+    defaults: {run: {working-directory: packages/anyam_core}}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable}
+      - run: flutter pub get && flutter analyze && flutter test
   test:
     runs-on: ubuntu-latest
     defaults: {run: {working-directory: apps/anyam_app}}
