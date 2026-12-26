@@ -3,13 +3,13 @@ import '../target.dart';
 const flutterTarget = Target({
   'move': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nruntime.turtle.move({{n}});",
   'turn': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nruntime.turtle.turn({{n}});",
-  'set': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nv_{{name}} = {{n}};",
-  'add': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nv_{{name}} += {{n}};",
+  'set': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nv_{{name}} = {{n}};\nruntime.recordVariable('{{blockId}}', '{{name}}', v_{{name}}, controller.steps);",
+  'add': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nv_{{name}} += {{n}};\nruntime.recordVariable('{{blockId}}', '{{name}}', v_{{name}}, controller.steps);",
   'repeat': "for (var i{{d}} = 0; i{{d}} < ({{n}}).toInt(); i{{d}}++) {\nif (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\n{{body}}\n}",
   'if': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nif ({{c}}) {\n{{body}}\n}",
   'else': 'else {\n{{body}}\n}',
   'visit': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');",
-  'decl': '  num v_{{name}} = 0;',
+  'decl': "  num v_{{name}} = 0;\nruntime.variables['{{name}}'] = v_{{name}};",
   'program': r'''
 import 'dart:async';
 import 'dart:math' as math;
@@ -68,6 +68,19 @@ class _AnyamProgramState extends State<AnyamProgram> {
           }, child: const Text('Reset')),
         ]),
         Text('Status: ' + controller.status.name + ' • Steps: ' + controller.steps.toString()),
+        if (runtime.variables.isNotEmpty)
+          Card(child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Variables', style: TextStyle(fontWeight: FontWeight.bold)),
+              Wrap(spacing: 12, children: runtime.variables.entries.map((entry) =>
+                Text(entry.key + ' = ' + entry.value.toString()),
+              ).toList()),
+              for (final event in runtime.variableEvents.reversed.take(5))
+                Text('#' + event.step.toString() + ' ' + event.blockId + ': ' +
+                  event.name + ' = ' + event.value.toString()),
+            ]),
+          )),
         if (controller.diagnostic != null)
           ListTile(
             leading: const Icon(Icons.error_outline, color: Colors.red),
@@ -231,13 +244,39 @@ class AnyamTraceEvent {
   final String blockId;
 }
 
+class AnyamVariableEvent {
+  const AnyamVariableEvent({
+    required this.step,
+    required this.blockId,
+    required this.name,
+    required this.value,
+  });
+  final int step;
+  final String blockId;
+  final String name;
+  final num value;
+}
+
 class AnyamRuntime {
   final List<AnyamTraceEvent> events = [];
+  final Map<String, num> variables = {};
+  final List<AnyamVariableEvent> variableEvents = [];
   final AnyamTurtle turtle = AnyamTurtle();
   void visit(String blockId) {
     events.add(AnyamTraceEvent(step: events.length + 1, blockId: blockId));
   }
-  void reset() { events.clear(); turtle.reset(); }
+  void recordVariable(String blockId, String name, num value, int step) {
+    variables[name] = value;
+    variableEvents.add(AnyamVariableEvent(
+      step: step, blockId: blockId, name: name, value: value,
+    ));
+  }
+  void reset() {
+    events.clear();
+    variables.clear();
+    variableEvents.clear();
+    turtle.reset();
+  }
 }
 
 class AnyamTurtle extends CustomPainter {

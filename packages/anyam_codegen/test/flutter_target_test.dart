@@ -6,6 +6,7 @@ void main() {
   test('generates a traceable Flutter runtime from Anyam IR', () {
     final program = Program([
       Assign('set-steps', 'steps', NumLit(12), add: false),
+      Assign('increment-steps', 'steps', NumLit(2), add: true),
       Repeat('repeat-draw', NumLit(3), [
         Move('move-forward', VarRef('steps')),
         Turn('turn-right', NumLit(90)),
@@ -25,6 +26,10 @@ void main() {
     expect(source, contains('class AnyamTurtle extends CustomPainter'));
     expect(source, contains('num v_steps = 0;'));
     expect(source, contains('v_steps = 12;'));
+    expect(source, contains("runtime.variables['steps'] = v_steps;"));
+    expect(source, contains("runtime.recordVariable('set-steps', 'steps', v_steps, controller.steps);"));
+    expect(source, contains('v_steps += 2;'));
+    expect(source, contains("runtime.recordVariable('increment-steps', 'steps', v_steps, controller.steps);"));
     expect(source, contains('for (var i0 = 0; i0 < (3).toInt(); i0++)'));
     expect(source, contains('runtime.turtle.move(v_steps);'));
     expect(source, contains('runtime.turtle.turn(90);'));
@@ -46,6 +51,11 @@ void main() {
     expect(source, contains("beforeStep('move-forward')"));
     expect(source, contains('await Future<void>.delayed(Duration.zero)'));
     expect(source, contains('class AnyamTraceEvent'));
+    expect(source, contains('class AnyamVariableEvent'));
+    expect(source, contains('final Map<String, num> variables = {};'));
+    expect(source, contains('final List<AnyamVariableEvent> variableEvents = [];'));
+    expect(source, contains('void recordVariable(String blockId, String name, num value, int step)'));
+    expect(source, contains("const Text('Variables'"));
     expect(source, contains("runtime.visit('set-steps');"));
     expect(source, contains("runtime.visit('move-forward');"));
     expect(source, contains("runtime.visit('repeat-draw');"));
