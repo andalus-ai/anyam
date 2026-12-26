@@ -1,12 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'block_layout.dart';
 
-/// The visual family of a block silhouette. This is presentation metadata;
-/// it does not determine compiler behavior or connector compatibility.
 enum BlockShapeKind { statement, statementContainer, reporter, boolean }
 
 typedef BlockShapeBuilder = Path Function(Size size);
 
-/// Immutable description of one registered block silhouette.
 class BlockShape {
   const BlockShape({
     required this.id,
@@ -19,11 +17,6 @@ class BlockShape {
   final BlockShapeBuilder buildPath;
 }
 
-/// Registry for presentation-only block geometry.
-///
-/// Shape IDs are stable and intentionally match the SVG files under
-/// assets/blocks/shapes. Register extension shapes here at app composition
-/// time; the core language does not depend on this registry.
 class ShapeRegistry {
   ShapeRegistry([Iterable<BlockShape> initial = const []]) {
     for (final shape in initial) {
@@ -71,40 +64,45 @@ Path _statement(Size size) => _outline(size, cavity: false);
 Path _container(Size size) => _outline(size, cavity: true);
 
 Path _outline(Size size, {required bool cavity}) {
+  const m = BlockLayoutMetrics.standard;
   final width = size.width;
   final height = size.height;
   final path = Path()
     ..moveTo(0, 0)
-    ..lineTo(16, 0)
-    ..lineTo(20, 5)
-    ..lineTo(34, 5)
-    ..lineTo(38, 0)
+    ..lineTo(m.topNotchStart, 0)
+    ..lineTo(m.topNotchOuter, m.notchDepth)
+    ..lineTo(m.topNotchInner, m.notchDepth)
+    ..lineTo(m.topNotchEnd, 0)
     ..lineTo(width, 0);
 
   if (cavity) {
     path
-      ..lineTo(width, 48)
-      ..lineTo(58, 48)
-      ..lineTo(54, 53)
-      ..lineTo(40, 53)
-      ..lineTo(36, 48)
-      ..lineTo(20, 48)
-      ..lineTo(20, height - 16)
-      ..lineTo(width, height - 16);
+      ..lineTo(width, m.headerHeight)
+      ..lineTo(m.cavityNotchStart, m.headerHeight)
+      ..lineTo(m.cavityNotchOuter, m.headerHeight + m.notchDepth)
+      ..lineTo(m.cavityNotchInner, m.headerHeight + m.notchDepth)
+      ..lineTo(m.cavityNotchEnd, m.headerHeight)
+      ..lineTo(m.cavityContentInset - 2, m.headerHeight)
+      ..lineTo(m.cavityContentInset - 2, height - m.cavityBottomSpacing)
+      ..lineTo(width, height - m.cavityBottomSpacing);
   }
 
   return path
     ..lineTo(width, height)
-    ..lineTo(38, height)
-    ..lineTo(34, height + 5)
-    ..lineTo(20, height + 5)
-    ..lineTo(16, height)
+    ..lineTo(m.topNotchEnd, height)
+    ..lineTo(m.topNotchInner, height + m.notchDepth)
+    ..lineTo(m.topNotchOuter, height + m.notchDepth)
+    ..lineTo(m.topNotchStart, height)
     ..lineTo(0, height)
     ..close();
 }
 
-/// Default shape definitions shared by the built-in blocks.
+Path _hat(Size size) => Path.combine(PathOperation.union, _container(size),
+    Path()..addOval(const Rect.fromLTWH(0, -8, 80, 16)));
+
 final shapeRegistry = ShapeRegistry([
+  BlockShape(id: 'hat', kind: BlockShapeKind.statementContainer,
+      buildPath: _hat),
   BlockShape(id: 'stack', kind: BlockShapeKind.statement,
       buildPath: _statement),
   BlockShape(id: 'cavity', kind: BlockShapeKind.statementContainer,
@@ -115,20 +113,24 @@ final shapeRegistry = ShapeRegistry([
       buildPath: _boolean),
 ]);
 
-/// Backwards-compatible path map for existing editor integrations.
 final shapes = <String, Path Function(Size)>{
   for (final shape in shapeRegistry.all) shape.id: shape.buildPath,
 };
 
 class BlockPainter extends CustomPainter {
   BlockPainter(this.shape, this.color, this.active);
+
   final String shape;
   final int color;
   final bool active;
 
+  Path pathFor(Size size) => shapeRegistry[shape].buildPath(size);
+
+  bool containsPoint(Offset position, Size size) => pathFor(size).contains(position);
+
   @override
   void paint(Canvas canvas, Size size) {
-    final path = shapeRegistry[shape].buildPath(size);
+    final path = pathFor(size);
     canvas.drawPath(path, Paint()..color = Color(color));
     if (active) {
       canvas.drawPath(

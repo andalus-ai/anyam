@@ -9,6 +9,7 @@ const javascriptTarget = Target({
         'for (let i{{d}} = 0; i{{d}} < Math.trunc({{n}}); i{{d}}++) {\n{{body}}\n}',
     'if': 'if ({{c}}) {\n{{body}}\n}',
     'else': 'else {\n{{body}}\n}',
+    'event': 'function on_{{name}}() {\n{{body}}\n}',
     'decl': 'let v_{{name}} = 0;',
     'program': r'''
 const turtle = {

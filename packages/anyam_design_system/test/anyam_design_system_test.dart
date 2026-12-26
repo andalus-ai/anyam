@@ -6,7 +6,7 @@ void main() {
   group('ShapeRegistry', () {
     test('registers all built-in shape families', () {
       expect(shapeRegistry.all.map((shape) => shape.id).toSet(),
-          {'stack', 'cavity', 'reporter', 'boolean'});
+          {'hat', 'stack', 'cavity', 'reporter', 'boolean'});
       expect(shapeRegistry['stack'].kind, BlockShapeKind.statement);
       expect(shapeRegistry['cavity'].kind,
           BlockShapeKind.statementContainer);

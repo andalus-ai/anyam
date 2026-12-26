@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'block_layout.dart';
 import 'shapes.dart';
 
 /// Any shaped block: a header, plus an optional nested area.
@@ -17,20 +18,27 @@ class BlockSurface extends StatelessWidget {
   final bool active;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
-        painter: BlockPainter(shape, color, active),
-        child: child == null
-            ? SizedBox(height: 48, child: header)
-            : IntrinsicWidth(
-                child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      SizedBox(height: 48, child: header),
-                      Padding(
-                          padding: const EdgeInsets.only(left: 22),
-                          child: child),
-                      const SizedBox(height: 16),
-                    ]),
+  Widget build(BuildContext context) {
+    const metrics = BlockLayoutMetrics.standard;
+    return CustomPaint(
+      painter: BlockPainter(shape, color, active),
+      child: child == null
+          ? SizedBox(height: metrics.headerHeight, child: header)
+          : IntrinsicWidth(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SizedBox(height: metrics.headerHeight, child: header),
+                  Padding(
+                    padding: EdgeInsets.only(
+                      left: metrics.cavityContentInset,
+                    ),
+                    child: child,
+                  ),
+                  SizedBox(height: metrics.cavityBottomSpacing),
+                ],
               ),
-      );
+            ),
+    );
+  }
 }

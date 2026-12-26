@@ -9,6 +9,7 @@ const dartTarget = Target({
         'for (var i{{d}} = 0; i{{d}} < ({{n}}).toInt(); i{{d}}++) {\n{{body}}\n}',
     'if': 'if ({{c}}) {\n{{body}}\n}',
     'else': 'else {\n{{body}}\n}',
+    'event': 'void on_{{name}}() {\n{{body}}\n}',
     'decl': '  num v_{{name}} = 0;',
     'program': r'''
 import 'dart:math';
