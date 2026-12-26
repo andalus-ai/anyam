@@ -36,7 +36,7 @@ class OutputPanel extends ConsumerWidget {
           const DropdownMenuItem(value: null, child: Text('Free drawing')),
           for (final c in challenges)
             DropdownMenuItem(value: c, child: Text(
-                  '${ws.completed.contains(c.id) ? '✓ ' : ''}${c.title}')),
+                  '${ws.completed.contains(c.id) ? '✓ ' : ''}${c.title} · ${c.level.name}')),
         ],
         onChanged: ws.choose,
       ),
