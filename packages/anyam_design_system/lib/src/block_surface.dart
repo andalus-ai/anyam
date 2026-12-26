@@ -29,6 +29,7 @@ class _BlockSurfaceState extends State<BlockSurface> {
 
   @override
   Widget build(BuildContext context) {
+    const metrics = BlockLayoutMetrics.standard;
     final hasBody = widget.child != null;
     final content = hasBody
         ? IntrinsicWidth(
@@ -36,26 +37,18 @@ class _BlockSurfaceState extends State<BlockSurface> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                SizedBox(
-                  height: BlockGeometry.headerHeight,
-                  child: widget.header,
-                ),
+                SizedBox(height: metrics.headerHeight, child: widget.header),
                 Padding(
-                  padding: const EdgeInsets.only(
-                    left: BlockGeometry.cavityIndent,
-                  ),
+                  padding: EdgeInsets.only(left: metrics.cavityContentInset),
                   child: widget.child,
                 ),
-                const SizedBox(height: BlockGeometry.cavityBottomPadding),
+                SizedBox(height: metrics.cavityBottomSpacing),
               ],
             ),
           )
-        : SizedBox(
-            height: BlockGeometry.headerHeight,
-            child: widget.header,
-          );
+        : SizedBox(height: metrics.headerHeight, child: widget.header);
 
-    // Reserve the connector inside the painted bounds to avoid clipping.
+    // Statement paths reserve connector depth inside their own layout bounds.
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
