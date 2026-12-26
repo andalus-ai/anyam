@@ -68,15 +68,13 @@ class _BlockListState extends ConsumerState<BlockList> {
   Widget build(BuildContext context) => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: AnimatedList(
-              key: _listKey,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              initialItemCount: _items.length,
-              itemBuilder: (context, index, animation) =>
-                  _transition(_items[index], animation, index: index),
-            ),
+          AnimatedList(
+            key: _listKey,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            initialItemCount: _items.length,
+            itemBuilder: (context, index, animation) =>
+                _transition(_items[index], animation, index: index),
           ),
           _gap(ref, _items.length),
         ],
@@ -93,7 +91,7 @@ class _BlockListState extends ConsumerState<BlockList> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              _gap(ref, index ?? 0),
+              if (index != null) _gap(ref, index),
               BlockView(block, key: ValueKey(block.id)),
             ],
           ),
