@@ -63,6 +63,9 @@ class BlockGeometry {
   static const activeSnapIndicatorHeight = 12.0;
   /// Extra hit area around value sockets.
   static const socketHitSlop = 8.0;
+  /// Free-canvas alignment grid and the distance required to engage it.
+  static const canvasGridSize = 16.0;
+  static const canvasSnapThreshold = 6.0;
 }
 
 class BlockInteraction {
