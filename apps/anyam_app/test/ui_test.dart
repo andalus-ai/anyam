@@ -8,6 +8,7 @@ import 'package:anyam_lessons/anyam_lessons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
   Future<Workspace> pump(WidgetTester t, Size size) async {
@@ -99,5 +100,23 @@ void main() {
     await run;
     await t.pump();
     expect(lit(), isEmpty);
+  });
+
+  testWidgets('solved challenges are remembered', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final ws = await pump(t, const Size(1200, 800));
+    ws.choose(challenges.first);
+    ws.drop(ws.create('square'), index: 0);
+    ws.edit(ws.blocks.first.id, 'size', '100');
+    final run = ws.run();
+    while (ws.running) {
+      await t.pump(const Duration(milliseconds: 150));
+    }
+    await run;
+    await t.pump();
+    final restarted = Workspace(appRegistry());
+    await restarted.restoreProgress();
+    expect(restarted.completed, {'square'});
+    expect(t.takeException(), isNull);
   });
 }

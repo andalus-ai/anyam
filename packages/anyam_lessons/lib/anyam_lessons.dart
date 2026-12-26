@@ -3,7 +3,11 @@ typedef Segment = (Point, Point);
 
 /// A drawing to reproduce. Solved when the same lines are on the stage.
 class Challenge {
-  const Challenge(this.title, this.hint, this.lines);
+  const Challenge(this.title, this.hint, this.lines, {String? id}) : _id = id;
+  final String? _id;
+
+  /// Stored in saved progress, so keep it stable when renaming a title.
+  String get id => _id ?? title;
   final String title, hint;
   final List<Segment> lines;
 
@@ -26,14 +30,14 @@ const challenges = [
     ((100, 0), (100, 100)),
     ((100, 100), (0, 100)),
     ((0, 100), (0, 0)),
-  ]),
+  ], id: 'square'),
   Challenge('Triangle', 'Three sides of 120. How far should you turn?', [
     ((0, 0), (120, 0)),
     ((120, 0), (60, 103.92)),
     ((60, 103.92), (0, 0)),
-  ]),
+  ], id: 'triangle'),
   Challenge('Two dashes', 'Lift the pen to leave a gap of 40.', [
     ((0, 0), (40, 0)),
     ((80, 0), (120, 0)),
-  ]),
+  ], id: 'two-dashes'),
 ];

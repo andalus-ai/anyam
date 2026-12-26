@@ -166,6 +166,28 @@ class Workspace extends ChangeNotifier implements Turtle {
 
   Challenge? challenge;
   bool solved = false;
+  static const _progressKey = 'anyam.completed';
+  final completed = <String>{}; // challenge ids solved on this device
+
+  Future<void> restoreProgress() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      completed.addAll(prefs.getStringList(_progressKey) ?? const []);
+      notifyListeners();
+    } catch (_) {
+      // Progress is optional; the editor works without storage.
+    }
+  }
+
+  Future<void> _saveProgress() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setStringList(_progressKey, completed.toList()..sort());
+    } catch (_) {
+      error = 'Your progress could not be saved.';
+      notifyListeners();
+    }
+  }
   void choose(Challenge? next) {
     challenge = next;
     solved = false;
@@ -391,6 +413,7 @@ class Workspace extends ChangeNotifier implements Turtle {
         for (final (a, b) in lines) ((a.dx, a.dy), (b.dx, b.dy))
       ];
       solved = done && (challenge?.matches(drawn) ?? false);
+      if (solved && completed.add(challenge!.id)) _saveProgress();
     } catch (e) {
       error = 'Execution failed: $e';
     }

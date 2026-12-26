@@ -35,10 +35,13 @@ class OutputPanel extends ConsumerWidget {
         items: [
           const DropdownMenuItem(value: null, child: Text('Free drawing')),
           for (final c in challenges)
-            DropdownMenuItem(value: c, child: Text(c.title)),
+            DropdownMenuItem(value: c, child: Text(
+                  '${ws.completed.contains(c.id) ? '✓ ' : ''}${c.title}')),
         ],
         onChanged: ws.choose,
       ),
+      Text('${challenges.where((c) => ws.completed.contains(c.id)).length}'
+          ' of ${challenges.length} solved'),
       if (ws.challenge != null)
         Text(ws.solved ? 'Solved!' : ws.challenge!.hint),
       SegmentedButton<String>(
