@@ -1,8 +1,8 @@
 import '../target.dart';
 
 const flutterTarget = Target({
-  'move': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nruntime.turtle.move({{n}});",
-  'turn': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nruntime.turtle.turn({{n}});",
+  'move': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nruntime.turtle.move({{n}});\nruntime.captureSnapshot('{{blockId}}', controller.steps);",
+  'turn': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nruntime.turtle.turn({{n}});\nruntime.captureSnapshot('{{blockId}}', controller.steps);",
   'set': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nv_{{name}} = {{n}};\nruntime.recordVariable('{{blockId}}', '{{name}}', v_{{name}}, controller.steps);",
   'add': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nv_{{name}} += {{n}};\nruntime.recordVariable('{{blockId}}', '{{name}}', v_{{name}}, controller.steps);",
   'repeat': "for (var i{{d}} = 0, total{{d}} = ({{n}}).toInt(); i{{d}} < total{{d}}; i{{d}}++) {\nif (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nruntime.recordLoop('{{blockId}}', i{{d}} + 1, total{{d}}, controller.steps);\n{{body}}\n}",
@@ -49,6 +49,13 @@ class _AnyamProgramState extends State<AnyamProgram> {
 
   @override
   Widget build(BuildContext context) {
+    final snapshot = runtime.selectedSnapshot;
+    final displayVariables = snapshot?.variables ?? runtime.variables;
+    final traceCount = snapshot?.traceEventCount ?? runtime.events.length;
+    final variableEvents = runtime.variableEvents.take(snapshot?.variableEventCount ?? runtime.variableEvents.length).toList();
+    final decisionEvents = runtime.decisionEvents.take(snapshot?.decisionEventCount ?? runtime.decisionEvents.length).toList();
+    final loopEvents = runtime.loopEvents.take(snapshot?.loopEventCount ?? runtime.loopEvents.length).toList();
+    final inspectingHistory = snapshot != null && runtime.selectedSnapshotIndex < runtime.snapshots.length - 1;
     return MaterialApp(home: Scaffold(
       appBar: AppBar(title: const Text('Anyam Program')),
       body: Column(children: [
@@ -67,36 +74,47 @@ class _AnyamProgramState extends State<AnyamProgram> {
             setState(() {});
           }, child: const Text('Reset')),
         ]),
-        Text('Status: ' + controller.status.name + ' • Steps: ' + controller.steps.toString()),
-        if (runtime.variables.isNotEmpty)
+        Text(inspectingHistory ? 'Inspecting step ' + snapshot!.step.toString() + ' of ' + controller.steps.toString() : 'Status: ' + controller.status.name + ' • Steps: ' + controller.steps.toString()),
+        Card(child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(children: [
+            const Text('Timeline', style: TextStyle(fontWeight: FontWeight.bold)),
+            const Spacer(),
+            IconButton(tooltip: 'Previous state', onPressed: controller.isActive || !runtime.canSelectPrevious ? null : () { setState(() => runtime.selectSnapshot(runtime.selectedSnapshotIndex - 1)); }, icon: const Icon(Icons.chevron_left)),
+            Text((runtime.selectedSnapshotIndex + 1).toString() + ' / ' + runtime.snapshots.length.toString()),
+            IconButton(tooltip: 'Next state', onPressed: controller.isActive || !runtime.canSelectNext ? null : () { setState(() => runtime.selectSnapshot(runtime.selectedSnapshotIndex + 1)); }, icon: const Icon(Icons.chevron_right)),
+            TextButton(onPressed: controller.isActive || !inspectingHistory ? null : () { setState(runtime.showLive); }, child: const Text('Live')),
+          ]),
+        )),
+        if (displayVariables.isNotEmpty)
           Card(child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Variables', style: TextStyle(fontWeight: FontWeight.bold)),
-              Wrap(spacing: 12, children: runtime.variables.entries.map((entry) =>
+              Wrap(spacing: 12, children: displayVariables.entries.map((entry) =>
                 Text(entry.key + ' = ' + entry.value.toString()),
               ).toList()),
-              for (final event in runtime.variableEvents.reversed.take(5))
+              for (final event in variableEvents.reversed.take(5))
                 Text('#' + event.step.toString() + ' ' + event.blockId + ': ' +
                   event.name + ' = ' + event.value.toString()),
             ]),
           )),
-        if (runtime.decisionEvents.isNotEmpty)
+        if (decisionEvents.isNotEmpty)
           Card(child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Conditions', style: TextStyle(fontWeight: FontWeight.bold)),
-              for (final event in runtime.decisionEvents.reversed.take(5))
+              for (final event in decisionEvents.reversed.take(5))
                 Text('#' + event.step.toString() + ' ' + event.blockId + ': ' +
                   event.expression + ' → ' + (event.result ? 'true' : 'false')),
             ]),
           )),
-        if (runtime.loopEvents.isNotEmpty)
+        if (loopEvents.isNotEmpty)
           Card(child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               const Text('Loops', style: TextStyle(fontWeight: FontWeight.bold)),
-              for (final event in runtime.loopEvents.reversed.take(5))
+              for (final event in loopEvents.reversed.take(5))
                 Text('#' + event.step.toString() + ' ' + event.blockId +
                   ': iteration ' + event.iteration.toString() + '/' + event.total.toString()),
             ]),
@@ -112,7 +130,7 @@ class _AnyamProgramState extends State<AnyamProgram> {
         ))),
         const Divider(height: 1),
         Expanded(flex: 2, child: ListView.builder(
-          itemCount: runtime.events.length,
+          itemCount: traceCount,
           itemBuilder: (context, index) {
             final event = runtime.events[index];
             final active = event.blockId == controller.currentBlockId &&
@@ -135,6 +153,7 @@ Future<void> _execute(
   AnyamExecutionController controller,
 ) async {
 {{decls}}
+runtime.captureSnapshot('start', controller.steps);
 {{body}}
 }
 
@@ -293,13 +312,49 @@ class AnyamLoopEvent {
   final int total;
 }
 
+class AnyamRuntimeSnapshot {
+  const AnyamRuntimeSnapshot({required this.step, required this.blockId, required this.variables, required this.traceEventCount, required this.variableEventCount, required this.decisionEventCount, required this.loopEventCount, required this.turtlePath});
+  final int step;
+  final String blockId;
+  final Map<String, num> variables;
+  final int traceEventCount, variableEventCount, decisionEventCount, loopEventCount;
+  final Path turtlePath;
+}
+
 class AnyamRuntime {
   final List<AnyamTraceEvent> events = [];
   final Map<String, num> variables = {};
   final List<AnyamVariableEvent> variableEvents = [];
   final List<AnyamDecisionEvent> decisionEvents = [];
   final List<AnyamLoopEvent> loopEvents = [];
+  final List<AnyamRuntimeSnapshot> snapshots = [];
+  int selectedSnapshotIndex = 0;
   final AnyamTurtle turtle = AnyamTurtle();
+  bool get canSelectPrevious => snapshots.isNotEmpty && selectedSnapshotIndex > 0;
+  bool get canSelectNext => snapshots.isNotEmpty && selectedSnapshotIndex < snapshots.length - 1;
+  AnyamRuntimeSnapshot? get selectedSnapshot => snapshots.isEmpty ? null : snapshots[selectedSnapshotIndex];
+  void captureSnapshot(String blockId, int step) {
+    if (selectedSnapshotIndex < snapshots.length - 1) snapshots.removeRange(selectedSnapshotIndex + 1, snapshots.length);
+    snapshots.add(AnyamRuntimeSnapshot(
+      step: step, blockId: blockId,
+      variables: Map<String, num>.unmodifiable(Map<String, num>.from(variables)),
+      traceEventCount: events.length, variableEventCount: variableEvents.length,
+      decisionEventCount: decisionEvents.length, loopEventCount: loopEvents.length,
+      turtlePath: Path.from(turtle.path),
+    ));
+    selectedSnapshotIndex = snapshots.length - 1;
+    turtle.setPreviewPath(null);
+  }
+  void selectSnapshot(int index) {
+    if (index < 0 || index >= snapshots.length) return;
+    selectedSnapshotIndex = index;
+    turtle.setPreviewPath(Path.from(snapshots[index].turtlePath));
+  }
+  void showLive() {
+    if (snapshots.isEmpty) return;
+    selectedSnapshotIndex = snapshots.length - 1;
+    turtle.setPreviewPath(null);
+  }
   void visit(String blockId) {
     events.add(AnyamTraceEvent(step: events.length + 1, blockId: blockId));
   }
@@ -308,17 +363,20 @@ class AnyamRuntime {
     variableEvents.add(AnyamVariableEvent(
       step: step, blockId: blockId, name: name, value: value,
     ));
+    captureSnapshot(blockId, step);
   }
   bool recordDecision(String blockId, String expression, bool result, int step) {
     decisionEvents.add(AnyamDecisionEvent(
       step: step, blockId: blockId, expression: expression, result: result,
     ));
+    captureSnapshot(blockId, step);
     return result;
   }
   void recordLoop(String blockId, int iteration, int total, int step) {
     loopEvents.add(AnyamLoopEvent(
       step: step, blockId: blockId, iteration: iteration, total: total,
     ));
+    captureSnapshot(blockId, step);
   }
   void reset() {
     events.clear();
@@ -326,12 +384,18 @@ class AnyamRuntime {
     variableEvents.clear();
     decisionEvents.clear();
     loopEvents.clear();
+    snapshots.clear();
+    selectedSnapshotIndex = 0;
+    turtle.setPreviewPath(null);
     turtle.reset();
   }
 }
 
 class AnyamTurtle extends CustomPainter {
   final Path _path = Path();
+  Path? _previewPath;
+  Path get path => _path;
+  void setPreviewPath(Path? path) { _previewPath = path; }
   double _x = 0, _y = 0, _heading = 0;
   AnyamTurtle() { _path.moveTo(0, 0); }
   void move(num distance) {
@@ -346,7 +410,7 @@ class AnyamTurtle extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.translate(size.width / 2, size.height / 2);
-    canvas.drawPath(_path, Paint()
+    canvas.drawPath(_previewPath ?? _path, Paint()
       ..color = const Color(0xFF3949AB)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3);
