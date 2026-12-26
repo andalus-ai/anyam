@@ -55,6 +55,18 @@ void main() {
     expect(source, contains('class AnyamVariableEvent'));
     expect(source, contains('class AnyamDecisionEvent'));
     expect(source, contains('class AnyamLoopEvent'));
+    expect(source, contains('class AnyamRuntimeSnapshot'));
+    expect(source, contains('void captureSnapshot(String blockId, int step)'));
+    expect(source, contains('Path.from(turtle.path)'));
+    expect(source, contains('void selectSnapshot(int index)'));
+    expect(source, contains('void showLive()'));
+    expect(source, contains("const Text('Timeline'"));
+    expect(source, contains("tooltip: 'Previous state'"));
+    expect(source, contains("tooltip: 'Next state'"));
+    expect(source, contains("child: const Text('Live')"));
+    expect(source, contains("runtime.captureSnapshot('start', controller.steps);"));
+    expect(source, contains("runtime.captureSnapshot('move-forward', controller.steps);"));
+
     expect(source, contains('bool recordDecision(String blockId, String expression, bool result, int step)'));
     expect(source, contains('void recordLoop(String blockId, int iteration, int total, int step)'));
     expect(source, contains("const Text('Conditions'"));
