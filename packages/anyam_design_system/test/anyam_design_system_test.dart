@@ -42,11 +42,15 @@ void main() {
           )));
     });
 
-    test('every built-in shape builds drawable geometry', () {
+    test('every built-in shape builds drawable geometry inside its bounds', () {
+      const size = Size(180, 120);
       for (final shape in shapeRegistry.all) {
-        final path = shape.buildPath(const Size(160, 100));
-        expect(path.computeMetrics().isNotEmpty, isTrue,
-            reason: 'Shape ${shape.id} should produce drawable geometry.');
+        final bounds = shape.buildPath(size).getBounds();
+        expect(bounds.width, lessThanOrEqualTo(size.width));
+        expect(bounds.height, lessThanOrEqualTo(size.height));
+        expect(bounds.top, greaterThanOrEqualTo(0));
+        expect(bounds.bottom, lessThanOrEqualTo(size.height),
+            reason: 'Shape ${shape.id} must not paint outside its layout.');
       }
     });
 
