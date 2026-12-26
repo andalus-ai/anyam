@@ -144,6 +144,25 @@ void main() {
       expect(machine.diagnostic?.blockId, 'custom');
     });
 
+
+    test('rejects a snapshot from a different bytecode program', () {
+      final compiler = BytecodeCompiler();
+      final first = AnyamMachine(
+        compiler.compile([Move('first', NumLit(1))]),
+        RecordingTurtle(),
+      );
+      final snapshot = first.snapshot();
+      final second = AnyamMachine(
+        compiler.compile([Move('second', NumLit(1))]),
+        RecordingTurtle(),
+      );
+
+      expect(
+        () => second.restore(snapshot),
+        throwsArgumentError,
+      );
+    });
+
     test('enforces instruction limit', () {
       final machine = AnyamMachine(
         BytecodeCompiler().compile([
