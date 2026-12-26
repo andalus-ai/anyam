@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'tokens.dart';
 import 'block_layout.dart';
 
 enum BlockShapeKind { statement, statementContainer, reporter, boolean }
@@ -47,28 +48,40 @@ class ShapeRegistry {
 Path _reporter(Size size) => Path()
   ..addRRect(RRect.fromRectAndRadius(
     Offset.zero & size,
-    Radius.circular(size.height / 2),
+    Radius.circular(size.height * BlockGeometry.reporterRadiusFactor),
   ));
 
-Path _boolean(Size size) => Path()
-  ..addPolygon([
-    Offset(0, size.height / 2),
-    const Offset(12, 0),
-    Offset(size.width - 12, 0),
-    Offset(size.width, size.height / 2),
-    Offset(size.width - 12, size.height),
-    Offset(12, size.height),
-  ], true);
+Path _boolean(Size size) {
+  const inset = BlockGeometry.booleanPointInset;
+  return Path()
+    ..addPolygon([
+      Offset(0, size.height / 2),
+      const Offset(inset, 0),
+      Offset(size.width - inset, 0),
+      Offset(size.width, size.height / 2),
+      Offset(size.width - inset, size.height),
+      Offset(inset, size.height),
+    ], true);
+}
 
 Path _statement(Size size) => _outline(size, cavity: false);
 Path _container(Size size) => _outline(size, cavity: true);
 
+/// Statement outlines reserve connector depth inside [size], so the painter
+/// never draws outside its own layout bounds or relies on parent overflow.
 Path _outline(Size size, {required bool cavity}) {
   const m = BlockLayoutMetrics.standard;
   final width = size.width;
-  final height = size.height;
+  final bodyBottom = size.height - BlockGeometry.connectorDepth;
+  const connector = BlockGeometry.connectorWidth;
+  const depth = BlockGeometry.connectorDepth;
+  final cavityBottom = bodyBottom - BlockGeometry.cavityBottomPadding;
   final path = Path()
     ..moveTo(0, 0)
+    ..lineTo(connector - 2, 0)
+    ..lineTo(connector + 2, depth)
+    ..lineTo(connector + 16, depth)
+    ..lineTo(connector + 20, 0)
     ..lineTo(m.topNotchStart, 0)
     ..lineTo(m.topNotchOuter, m.notchDepth)
     ..lineTo(m.topNotchInner, m.notchDepth)
@@ -77,6 +90,26 @@ Path _outline(Size size, {required bool cavity}) {
 
   if (cavity) {
     path
+      ..lineTo(width, BlockGeometry.cavityHeaderHeight)
+      ..lineTo(58, BlockGeometry.cavityHeaderHeight)
+      ..lineTo(54, BlockGeometry.cavityHeaderHeight + depth)
+      ..lineTo(40, BlockGeometry.cavityHeaderHeight + depth)
+      ..lineTo(36, BlockGeometry.cavityHeaderHeight)
+      ..lineTo(connector + 2, BlockGeometry.cavityHeaderHeight)
+      ..lineTo(connector + 2, cavityBottom)
+      ..lineTo(width, cavityBottom);
+  }
+
+  return path
+    ..lineTo(width, bodyBottom)
+    ..lineTo(connector + 20, bodyBottom)
+    ..lineTo(connector + 16, size.height)
+    ..lineTo(connector + 2, size.height)
+    ..lineTo(connector - 2, bodyBottom)
+    ..lineTo(0, bodyBottom)
+    ..close();
+}
+
       ..lineTo(width, m.headerHeight)
       ..lineTo(m.cavityNotchStart, m.headerHeight)
       ..lineTo(m.cavityNotchOuter, m.headerHeight + m.notchDepth)
@@ -118,11 +151,12 @@ final shapes = <String, Path Function(Size)>{
 };
 
 class BlockPainter extends CustomPainter {
-  BlockPainter(this.shape, this.color, this.active);
+  BlockPainter(this.shape, this.color, this.active, {this.hovered = false});
 
   final String shape;
   final int color;
   final bool active;
+  final bool hovered;
 
   Path pathFor(Size size) => shapeRegistry[shape].buildPath(size);
 
@@ -132,18 +166,27 @@ class BlockPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final path = pathFor(size);
     canvas.drawPath(path, Paint()..color = Color(color));
+    if (hovered && !active) {
+      canvas.drawPath(
+        path,
+        Paint()..color = const Color.fromARGB(26, 255, 255, 255),
+      );
+    }
     if (active) {
       canvas.drawPath(
         path,
         Paint()
-          ..color = const Color(0xFFFFC53D)
+          ..color = BlockInteraction.selected
           ..style = PaintingStyle.stroke
-          ..strokeWidth = 4,
+          ..strokeWidth = BlockGeometry.selectionStrokeWidth,
       );
     }
   }
 
   @override
   bool shouldRepaint(BlockPainter old) =>
-      old.active != active || old.shape != shape || old.color != color;
+      old.active != active ||
+      old.hovered != hovered ||
+      old.shape != shape ||
+      old.color != color;
 }

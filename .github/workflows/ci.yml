@@ -17,6 +17,10 @@ jobs:
             { echo "::error::$(grep -v '^ *$' out.txt | tail -n 30 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
       - name: analyze and test codegen package
         working-directory: packages/anyam_codegen
+        run: flutter pub get && flutter analyze && flutter test
+      - name: generate and build a real Flutter project
+        working-directory: packages/anyam_codegen
+        run: dart run tool/flutter_generation_smoke.dart
         shell: bash
         run: |
           set -o pipefail
