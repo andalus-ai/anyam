@@ -54,9 +54,12 @@ class BytecodeInstruction {
 
 /// Immutable, deterministic instruction stream for one compiled program.
 class BytecodeProgram {
-  BytecodeProgram(Iterable<BytecodeInstruction> instructions)
-      : instructions = List.unmodifiable(instructions),
-        signature = _signature(instructions);
+  factory BytecodeProgram(Iterable<BytecodeInstruction> instructions) {
+    final immutable = List<BytecodeInstruction>.unmodifiable(instructions);
+    return BytecodeProgram._(immutable, _signature(immutable));
+  }
+
+  BytecodeProgram._(this.instructions, this.signature);
 
   final List<BytecodeInstruction> instructions;
 
