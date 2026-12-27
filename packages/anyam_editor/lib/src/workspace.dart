@@ -397,14 +397,17 @@ class Workspace extends ChangeNotifier implements Turtle {
       while (!_stop &&
           machine.status != MachineStatus.completed &&
           machine.status != MachineStatus.failed) {
+        final traceLength = machine.trace.length;
         final status = machine.step();
-        final event = machine.trace.last;
-        active = event.blockId;
-        runtimeTrace.add(RuntimeTraceEvent(
-          step: event.step,
-          blockId: event.blockId,
-        ));
-        notifyListeners();
+        if (machine.trace.length > traceLength) {
+          final event = machine.trace.last;
+          active = event.blockId;
+          runtimeTrace.add(RuntimeTraceEvent(
+            step: event.step,
+            blockId: event.blockId,
+          ));
+          notifyListeners();
+        }
 
         if (status == MachineStatus.paused) machine.resume();
         if (status == MachineStatus.completed) done = true;
