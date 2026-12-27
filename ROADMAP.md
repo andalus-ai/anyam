@@ -61,7 +61,7 @@ This roadmap is a sequencing proposal, not a release-date commitment. It favors 
 - [ ] Add an explicit VM with program counter, variable store, and loop-frame stack.
 - [ ] Support pause, resume, and single-instruction stepping at VM instruction boundaries.
 - [ ] Add complete VM-state snapshots; require a host adapter before promising reversible external effects.
-- [ ] Prove interpreter/VM parity for supported built-in statements and custom operations.
+- [x] Prove interpreter/VM parity for supported built-in statements and custom operations (representative nested control-flow and extension-effect coverage).
 
 **Exit criteria:** programs can pause and resume without replaying prior instructions; one step executes at most one instruction; snapshots restore VM control-flow state; host effects are only advertised as reversible when the host supports restoration.
 

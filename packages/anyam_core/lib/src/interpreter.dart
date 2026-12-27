@@ -34,6 +34,10 @@ class Interpreter {
   final void Function(RuntimeTraceEvent event)? onTrace;
 
   final _vars = <String, num>{};
+
+  /// Read-only view of the interpreter's current numeric variables.
+  Map<String, num> get variables => Map.unmodifiable(_vars);
+
   final trace = <RuntimeTraceEvent>[];
   RuntimeDiagnostic? diagnostic;
   int stepsExecuted = 0;
