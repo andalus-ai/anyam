@@ -73,7 +73,106 @@ class BytecodeProgram {
           loopStart: instruction.loopStart,
         ),
     ]);
+    _validate(immutable);
     return BytecodeProgram._(immutable, _signature(immutable));
+  }
+
+
+  static void _validate(List<BytecodeInstruction> instructions) {
+    final loopStack = <int>[];
+
+    Never invalid(int index, String message) {
+      final blockId = instructions[index].blockId;
+      throw FormatException(
+        'Invalid bytecode at instruction $index (block "$blockId"): $message',
+      );
+    }
+
+    void validateExpression(Expr expression, int index) {
+      switch (expression) {
+        case NumLit():
+        case VarRef():
+          return;
+        case Binary(:final left, :final op, :final right):
+          if (!const {'+', '-', '*'}.contains(op)) {
+            invalid(index, 'unsupported binary operator "$op".');
+          }
+          validateExpression(left, index);
+          validateExpression(right, index);
+      }
+    }
+
+    void validateCondition(Compare condition, int index) {
+      if (!const {'<', '>', '=='}.contains(condition.op)) {
+        invalid(index, 'unsupported comparison operator "${condition.op}".');
+      }
+      validateExpression(condition.left, index);
+      validateExpression(condition.right, index);
+    }
+
+    void validateTarget(int index, int? target, String field) {
+      if (target == null) invalid(index, '$field is required.');
+      if (target < 0 || target > instructions.length) {
+        invalid(index, '$field $target is outside the program bounds.');
+      }
+    }
+
+    for (var index = 0; index < instructions.length; index++) {
+      final instruction = instructions[index];
+      switch (instruction.op) {
+        case BytecodeOp.move:
+        case BytecodeOp.turn:
+          if (instruction.expression == null) {
+            invalid(index, 'expression is required for ${instruction.op.name}.');
+          }
+          validateExpression(instruction.expression!, index);
+        case BytecodeOp.assign:
+          if (instruction.expression == null || instruction.name == null ||
+              instruction.name!.isEmpty) {
+            invalid(index, 'assign requires an expression and a non-empty name.');
+          }
+          validateExpression(instruction.expression!, index);
+        case BytecodeOp.custom:
+          if (instruction.name == null || instruction.name!.isEmpty) {
+            invalid(index, 'custom operation requires a non-empty name.');
+          }
+          for (final expression in instruction.arguments.values) {
+            validateExpression(expression, index);
+          }
+        case BytecodeOp.jumpIfFalse:
+          if (instruction.condition == null) {
+            invalid(index, 'condition is required for jumpIfFalse.');
+          }
+          validateCondition(instruction.condition!, index);
+          validateTarget(index, instruction.jumpTarget, 'jumpTarget');
+        case BytecodeOp.jump:
+          validateTarget(index, instruction.jumpTarget, 'jumpTarget');
+        case BytecodeOp.loopEnter:
+          if (instruction.expression == null) {
+            invalid(index, 'expression is required for loopEnter.');
+          }
+          validateExpression(instruction.expression!, index);
+          validateTarget(index, instruction.jumpTarget, 'jumpTarget');
+          loopStack.add(index);
+        case BytecodeOp.loopNext:
+          final loopStart = instruction.loopStart;
+          if (loopStart == null) invalid(index, 'loopStart is required.');
+          if (loopStack.isEmpty || loopStack.last != loopStart) {
+            invalid(index, 'loopNext must close the innermost open loop.');
+          }
+          final enter = instructions[loopStart];
+          if (enter.op != BytecodeOp.loopEnter ||
+              enter.jumpTarget != index + 1) {
+            invalid(index, 'loopEnter must target the instruction after loopNext.');
+          }
+          loopStack.removeLast();
+      }
+    }
+
+    if (loopStack.isNotEmpty) {
+      final index = loopStack.last;
+      invalid(index, 'loopEnter has no matching loopNext.');
+    }
   }
 
   BytecodeProgram._(this.instructions, this.signature);
