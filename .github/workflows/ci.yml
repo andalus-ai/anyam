@@ -30,7 +30,11 @@ jobs:
             { echo "::error::$(grep -v '^ *$' out.txt | tail -n 30 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
       - name: analyze and test codegen package
         working-directory: packages/anyam_codegen
-        run: flutter pub get && flutter analyze && flutter test
+        shell: bash
+        run: |
+          set -o pipefail
+          { flutter pub get && flutter analyze && flutter test -r expanded; } 2>&1 | tee out.txt ||
+            { echo "::error::$(grep -E -A6 '\[E\]|^ *error|warning •' out.txt | head -n 45 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
       - name: generate and build a real Flutter project
         working-directory: packages/anyam_codegen
         run: dart run tool/flutter_generation_smoke.dart
