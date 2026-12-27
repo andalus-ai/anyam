@@ -392,6 +392,7 @@ class Workspace extends ChangeNotifier implements Turtle {
   /// A VM checkpoint at the most recently executed instruction boundary.
   MachineSnapshot? get runtimeSnapshot => _machine?.snapshot();
 
+  static const _maxHistoryEntries = 250;
   final _history = <_WorkspaceCheckpoint>[];
   int _historyCursor = -1;
 
@@ -413,6 +414,9 @@ class Workspace extends ChangeNotifier implements Turtle {
       said: List.unmodifiable(said),
       state: Map.unmodifiable(state),
     ));
+    if (_history.length > _maxHistoryEntries) {
+      _history.removeAt(0);
+    }
     _historyCursor = _history.length - 1;
   }
 
@@ -450,7 +454,11 @@ class Workspace extends ChangeNotifier implements Turtle {
     active = checkpoint.machine.trace.isEmpty
         ? null
         : checkpoint.machine.trace.last.blockId;
-    solved = false;
+    final drawn = [
+      for (final (a, b) in lines) ((a.dx, a.dy), (b.dx, b.dy))
+    ];
+    solved = checkpoint.machine.status == MachineStatus.completed &&
+        (challenge?.matches(drawn) ?? false);
     _historyCursor = index;
     notifyListeners();
   }
