@@ -62,7 +62,7 @@ class BlockDropIndicator<T extends Object> extends StatelessWidget {
       );
 }
 
-class BlockList extends ConsumerWidget {
+class BlockList extends ConsumerStatefulWidget {
   const BlockList(this.blocks, {super.key, this.parent, this.slot = 'body'});
   final List<Block> blocks;
   final String? parent;

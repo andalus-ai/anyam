@@ -202,7 +202,8 @@ class Workspace extends ChangeNotifier implements Turtle {
       for (final current in blocks)
         if (current.id == block.id)
           ...[]
-        else if (selected.contains(current.id) && current.at case (final px, final py))
+        else if (current.at case (final px, final py)
+            when selected.contains(current.id))
           current.place((max(0, px + dx), max(0, py + dy)))
         else
           current,
