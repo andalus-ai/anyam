@@ -57,6 +57,12 @@ Use `TemplateRenderer` to render any manifest-backed Mustache template into
 a map of relative paths and contents. `FlutterAppTemplate` is a convenience
 facade for `flutter/basic` when the Flutter SDK should not be invoked.
 
+## Boundaries
+
+The template renderer creates project files; it is separate from Anyam IR
+code generation. The Flutter starter is a project scaffold, not yet an
+IR-to-Flutter widget compiler.
+
 ## IR target feature support
 
 Targets can opt into whole-program feature validation by passing
