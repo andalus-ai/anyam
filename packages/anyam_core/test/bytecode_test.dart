@@ -48,6 +48,76 @@ void main() {
       expect(first.instructions[1].jumpTarget, 4);
     });
 
+
+    test('rejects out-of-range jump targets', () {
+      expect(
+        () => BytecodeProgram([
+          BytecodeInstruction(
+            op: BytecodeOp.jump,
+            blockId: 'jump',
+            jumpTarget: 2,
+          ),
+        ]),
+        throwsFormatException,
+      );
+    });
+
+    test('rejects unbalanced loop instructions', () {
+      expect(
+        () => BytecodeProgram([
+          BytecodeInstruction(
+            op: BytecodeOp.loopEnter,
+            blockId: 'repeat',
+            expression: NumLit(2),
+            jumpTarget: 1,
+          ),
+        ]),
+        throwsFormatException,
+      );
+    });
+
+    test('rejects mismatched loop boundaries', () {
+      expect(
+        () => BytecodeProgram([
+          BytecodeInstruction(
+            op: BytecodeOp.loopEnter,
+            blockId: 'outer',
+            expression: NumLit(2),
+            jumpTarget: 1,
+          ),
+          BytecodeInstruction(
+            op: BytecodeOp.loopNext,
+            blockId: 'inner',
+            loopStart: 0,
+          ),
+        ]),
+        throwsFormatException,
+      );
+    });
+
+    test('rejects unsupported expression operators before execution', () {
+      expect(
+        () => BytecodeCompiler().compile([
+          Move('invalid-expression', Binary(NumLit(2), '/', NumLit(1))),
+        ]),
+        throwsFormatException,
+      );
+    });
+
+    test('rejects unsupported comparison operators before execution', () {
+      expect(
+        () => BytecodeCompiler().compile([
+          If(
+            'invalid-condition',
+            Compare(NumLit(1), '!=', NumLit(2)),
+            [Move('move', NumLit(1))],
+            [],
+          ),
+        ]),
+        throwsFormatException,
+      );
+    });
+
     test('flattens nested repeat and conditional control flow', () {
       final program = BytecodeCompiler().compile([
         Repeat('repeat', NumLit(3), [
