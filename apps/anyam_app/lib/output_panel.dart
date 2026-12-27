@@ -30,6 +30,14 @@ class OutputPanel extends ConsumerWidget {
                   painter: Stage(ws), child: const SizedBox.expand()))),
       if (ws.error != null) Text(ws.error!),
       if (ws.said.isNotEmpty) Text('Said: ${ws.said.last}'),
+      if (ws.variables.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text('Variables: ${ws.variables}'),
+          ),
+        ),
       DropdownButton<Challenge?>(
         value: ws.challenge,
         items: [
