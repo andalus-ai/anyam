@@ -61,18 +61,22 @@ void main() {
     expect(workspace.blocks.last.slots['body'], isEmpty);
   });
 
-  test('moves selected floating blocks by the same delta', () {
+  test('moves a selected group together as one undoable edit', () {
     final a = Block('a', 'statement', const {}).place((32, 48));
     final b = Block('b', 'statement', const {}).place((96, 112));
-    final c = Block('c', 'statement', const {}).place((160, 176));
-    workspace.blocks = [a, b, c];
+    workspace.blocks = [a, b];
 
-    workspace.moveFloatingBlocks(['a', 'c'], 24, -16);
+    workspace.floatSelected(a, 56, 32, ['a', 'b']);
 
+    expect(workspace.blocks, hasLength(2));
+    expect(workspace.blocks.first.at, (56.0, 32.0));
+    expect(workspace.blocks.last.at, (120.0, 96.0));
+
+    workspace.undo();
+    expect(workspace.blocks.map((block) => block.id), ['a', 'b']);
     expect(workspace.blocks.map((block) => block.at), [
-      (56.0, 32.0),
+      (32.0, 48.0),
       (96.0, 112.0),
-      (184.0, 160.0),
     ]);
   });
 
