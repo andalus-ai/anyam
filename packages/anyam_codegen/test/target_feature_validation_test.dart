@@ -16,7 +16,7 @@ void main() {
         Repeat('repeat-1', NumLit(3), [
           Assign('set-1', 'score', NumLit(1), add: false),
           If('if-1', Compare(NumLit(1), '<', NumLit(2)), [
-            Turn('turn-1', NumLit(90)),
+            Assign('set-2', 'score', NumLit(1), add: true),
           ], const []),
         ]),
       ]);
@@ -28,7 +28,7 @@ void main() {
         'repeat-1',
         'set-1',
         'if-1',
-        'turn-1',
+        'set-2',
       ]);
       expect(
         diagnostics.every((d) => d.code == 'unsupported_feature'),

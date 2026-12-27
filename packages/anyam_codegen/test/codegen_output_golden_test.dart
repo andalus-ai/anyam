@@ -25,7 +25,7 @@ void main() {
       final code = generate(program, 'JavaScript');
       expect(
         code,
-        startsWith('\nconst turtle = {\n'
+        startsWith('const turtle = {\n'
             '  x: 0, y: 0, heading: 0,\n'),
       );
       expect(

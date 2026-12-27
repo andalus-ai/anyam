@@ -10,7 +10,8 @@ void main() {
     for (final language in targets.keys) {
       final out = generateMapped(program, language);
       final lines = out.code.split('\n');
-      expect(lines[out.lines['m']!.single], contains('10'));
+      // A target may emit several lines per block; the map gives the first.
+      expect(lines.skip(out.lines['m']!.single).take(3).join(), contains('10'));
       expect(out.code, isNot(contains('\u0001')));
     }
   });

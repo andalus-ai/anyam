@@ -93,7 +93,7 @@ void main() {
 
     expect(
       () => generate(program, 'Flutter'),
-      throwsA(isA<CompileError>()),
+      throwsA(isA<CodegenException>()),
     );
   });
 }

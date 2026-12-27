@@ -18,6 +18,8 @@ class OutputPanel extends ConsumerWidget {
       final out = generateMapped(ws.registry.compile(ws.blocks), ws.language, ws.registry.ops);
       code = out.code;
       lines = out.lines;
+    } on CodegenException catch (e) {
+      code = e.toString();
     } on CompileError catch (e) {
       code = e.message;
     }
