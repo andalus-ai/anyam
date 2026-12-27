@@ -87,19 +87,6 @@ class Workspace extends ChangeNotifier implements Turtle {
     _commit(_map(blocks, (b) => selected.contains(b.id) ? null : b));
   }
 
-  /// Translate selected floating blocks together without changing their order.
-  void moveFloatingBlocks(Iterable<String> ids, double dx, double dy) {
-    final selected = ids.toSet();
-    if (selected.isEmpty || (dx == 0 && dy == 0)) return;
-    _commit([
-      for (final block in blocks)
-        if (selected.contains(block.id) && block.at case (final x, final y))
-          block.place((max(0, x + dx), max(0, y + dy)))
-        else
-          block,
-    ]);
-  }
-
   /// Whether a statement block can be inserted at this exact destination.
   /// This is shared by drag feedback and [drop] so invalid moves never appear
   /// as valid snap targets.
