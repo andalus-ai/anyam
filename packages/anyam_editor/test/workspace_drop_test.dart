@@ -61,6 +61,34 @@ void main() {
     expect(workspace.blocks.last.slots['body'], isEmpty);
   });
 
+  test('moves selected floating blocks by the same delta', () {
+    final a = Block('a', 'statement', const {}).place((32, 48));
+    final b = Block('b', 'statement', const {}).place((96, 112));
+    final c = Block('c', 'statement', const {}).place((160, 176));
+    workspace.blocks = [a, b, c];
+
+    workspace.moveFloatingBlocks(['a', 'c'], 24, -16);
+
+    expect(workspace.blocks.map((block) => block.at), [
+      (56.0, 32.0),
+      (96.0, 112.0),
+      (184.0, 160.0),
+    ]);
+  });
+
+  test('removes a multi-selection as one undoable edit', () {
+    final a = Block('a', 'statement', const {});
+    final b = Block('b', 'statement', const {});
+    final c = Block('c', 'statement', const {});
+    workspace.blocks = [a, b, c];
+
+    workspace.removeMany(['a', 'c']);
+    expect(workspace.blocks.map((block) => block.id), ['b']);
+
+    workspace.undo();
+    expect(workspace.blocks.map((block) => block.id), ['a', 'b', 'c']);
+  });
+
   test('does not accept value blocks in statement gaps', () {
     final reporter = Block('r', 'reporter', const {});
     workspace.blocks = [reporter];
