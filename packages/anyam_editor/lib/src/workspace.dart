@@ -364,8 +364,15 @@ class Workspace extends ChangeNotifier implements Turtle {
   @override
   void turn(num d) => heading += d;
   void stop() => _stop = true;
-  Interpreter? _interpreter;
+  AnyamMachine? _machine;
   Program? _program;
+
+  /// Current VM variable store, exposed as an immutable view for inspectors.
+  Map<String, num> get variables =>
+      Map.unmodifiable(_machine?.variables ?? const <String, num>{});
+
+  /// A VM checkpoint at the most recently executed instruction boundary.
+  MachineSnapshot? get runtimeSnapshot => _machine?.snapshot();
   Future<void> run() async {
     error = null;
     diagnostic = null;
@@ -387,37 +394,73 @@ class Workspace extends ChangeNotifier implements Turtle {
       notifyListeners();
       return;
     }
-    _interpreter = Interpreter(this, (id) async {
-      active = id;
-      notifyListeners();
-      await Future.delayed(const Duration(milliseconds: 120));
-      return !_stop;
-    }, registry.ops, runtimeTrace.add);
+    _machine = null;
     await _execute(_program!.body);
   }
   Future<void> click() async {
-    final interpreter = _interpreter;
+    final machine = _machine;
     final body = [
       for (final h in _program?.handlers ?? const <EventHandler>[])
         if (h.event == 'clicked') ...h.body
     ];
-    if (running || interpreter == null || body.isEmpty) return;
-    interpreter
-      ..stepsExecuted = 0
-      ..diagnostic = null
-      ..trace.clear();
+    if (running || machine == null || body.isEmpty) return;
     runtimeTrace.clear();
+    runtimeDiagnostic = null;
     error = null;
     _stop = false;
-    await _execute(body);
+    await _execute(body, initialVariables: machine.variables);
   }
-  Future<void> _execute(List<Stmt> body) async {
+  Future<void> _execute(
+    List<Stmt> body, {
+    Map<String, num> initialVariables = const {},
+  }) async {
     running = true;
     notifyListeners();
+    var done = false;
     try {
-      final done = await _interpreter!.run(body);
-      runtimeDiagnostic = _interpreter!.diagnostic;
-      if (runtimeDiagnostic != null) error = runtimeDiagnostic!.message;
+      final machine = AnyamMachine(
+        BytecodeCompiler().compile(body),
+        this,
+        ops: registry.ops,
+      );
+      machine.variables.addAll(initialVariables);
+      _machine = machine;
+
+      // The editor yields between VM instructions so stop requests, repainting,
+      // and source-block highlighting remain responsive on the UI isolate.
+      while (!_stop &&
+          machine.status != MachineStatus.completed &&
+          machine.status != MachineStatus.failed) {
+        final traceLength = machine.trace.length;
+        final status = machine.step();
+        if (machine.trace.length > traceLength) {
+          final event = machine.trace.last;
+          active = event.blockId;
+          runtimeTrace.add(RuntimeTraceEvent(
+            step: event.step,
+            blockId: event.blockId,
+          ));
+          notifyListeners();
+        }
+
+        if (status == MachineStatus.paused) machine.resume();
+        if (status == MachineStatus.completed) done = true;
+        if (status == MachineStatus.failed) break;
+        if (!_stop) {
+          await Future.delayed(const Duration(milliseconds: 120));
+        }
+      }
+
+      final diagnostic = machine.diagnostic;
+      if (diagnostic != null) {
+        runtimeDiagnostic = RuntimeDiagnostic(
+          code: diagnostic.code,
+          message: diagnostic.message,
+          blockId: diagnostic.blockId,
+          step: diagnostic.step,
+        );
+        error = diagnostic.message;
+      }
       final drawn = [
         for (final (a, b) in lines) ((a.dx, a.dy), (b.dx, b.dy))
       ];

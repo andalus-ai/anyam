@@ -118,6 +118,13 @@ void main() {
   });
 
   group('AnyamMachine', () {
+    test('completes an empty instruction stream without emitting a trace', () {
+      final machine = AnyamMachine(BytecodeCompiler().compile([]), RecordingTurtle());
+
+      expect(machine.step(), MachineStatus.completed);
+      expect(machine.trace, isEmpty);
+      expect(machine.stepsExecuted, 0);
+    });
     test('step executes at most one instruction and can resume', () {
       final turtle = RecordingTurtle();
       final machine = AnyamMachine(
