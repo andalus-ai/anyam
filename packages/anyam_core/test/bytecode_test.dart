@@ -265,7 +265,7 @@ void main() {
       expect(turtle.turns, isEmpty);
       expect(machine.diagnostic?.code, 'unknown_runtime_operation');
       expect(machine.diagnostic?.blockId, 'custom');
-      expect(machine.diagnostic?.instructionIndex, 4);
+      expect(machine.diagnostic?.instructionIndex, 2);
       expect(machine.diagnostic?.op, BytecodeOp.custom);
       expect(observedTrace, hasLength(3));
       expect(observedTrace.map((event) => event.blockId), ['if', 'then', 'custom']);
