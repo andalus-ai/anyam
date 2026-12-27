@@ -51,6 +51,40 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
   final _transformation = TransformationController();
   final _viewportKey = GlobalKey();
   final _selectedBlockIds = <String>{};
+  bool _marqueeMode = false;
+  Offset? _marqueeStart;
+  Offset? _marqueeCurrent;
+
+  Rect? get _marqueeRect => _marqueeStart == null || _marqueeCurrent == null
+      ? null
+      : Rect.fromPoints(_marqueeStart!, _marqueeCurrent!);
+
+  void _selectAll(Workspace ws) {
+    setState(() {
+      _selectedBlockIds
+        ..clear()
+        ..addAll(ws.blocks.where((b) => b.at != null).map((b) => b.id));
+    });
+  }
+
+  void _finishMarquee(Workspace ws) {
+    final rect = _marqueeRect;
+    if (rect != null) {
+      setState(() {
+        _selectedBlockIds
+          ..clear()
+          ..addAll(ws.blocks.where((b) {
+            final at = b.at;
+            return at != null && rect.contains(Offset(at.$1, at.$2));
+          }).map((b) => b.id));
+      });
+    }
+    setState(() {
+      _marqueeStart = null;
+      _marqueeCurrent = null;
+      _marqueeMode = false;
+    });
+  }
 
   void _toggleSelection(String id) {
     setState(() {
@@ -108,7 +142,26 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
         if (b.at == null) b
     ];
 
-    return Column(
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.delete): () => _deleteSelection(ws),
+        const SingleActivator(LogicalKeyboardKey.backspace): () => _deleteSelection(ws),
+        const SingleActivator(LogicalKeyboardKey.escape): () => setState(() {
+          _selectedBlockIds.clear();
+          _marqueeMode = false;
+          _marqueeStart = null;
+          _marqueeCurrent = null;
+        }),
+        const SingleActivator(LogicalKeyboardKey.keyA, control: true): () => _selectAll(ws),
+        const SingleActivator(LogicalKeyboardKey.keyA, meta: true): () => _selectAll(ws),
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true): ws.undo,
+        const SingleActivator(LogicalKeyboardKey.keyZ, meta: true): ws.undo,
+        const SingleActivator(LogicalKeyboardKey.keyY, control: true): ws.redo,
+        const SingleActivator(LogicalKeyboardKey.keyY, meta: true): ws.redo,
+      },
+      child: Focus(
+        autofocus: true,
+        child: Column(
       children: [
         Align(
           alignment: Alignment.centerRight,
@@ -117,6 +170,15 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                IconButton(
+                  tooltip: _marqueeMode ? 'Cancel area selection' : 'Select blocks by dragging a rectangle',
+                  onPressed: () => setState(() {
+                    _marqueeMode = !_marqueeMode;
+                    _marqueeStart = null;
+                    _marqueeCurrent = null;
+                  }),
+                  icon: Icon(_marqueeMode ? Icons.close_fullscreen : Icons.select_all),
+                ),
                 if (_selectedBlockIds.isNotEmpty) ...[
                   Text('${_selectedBlockIds.length} selected'),
                   IconButton(
@@ -196,6 +258,28 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
                           width: _canvasSize.width,
                           height: _canvasSize.height,
                           child: Stack(children: [
+                            Positioned.fill(
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onPanStart: _marqueeMode
+                                    ? (details) => setState(() {
+                                          _marqueeStart = details.localPosition;
+                                          _marqueeCurrent = details.localPosition;
+                                        })
+                                    : null,
+                                onPanUpdate: _marqueeMode
+                                    ? (details) => setState(() =>
+                                          _marqueeCurrent = details.localPosition)
+                                    : null,
+                                onPanEnd: _marqueeMode
+                                    ? (_) => _finishMarquee(ws)
+                                    : null,
+                                child: CustomPaint(
+                                  painter: _MarqueePainter(_marqueeRect),
+                                  child: const SizedBox.expand(),
+                                ),
+                              ),
+                            ),
                             Positioned(
                               left: 16,
                               top: 16,
@@ -260,8 +344,36 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
           ),
         ),
       ],
+        ),
+      ),
     );
   }
+}
+
+class _MarqueePainter extends CustomPainter {
+  const _MarqueePainter(this.rect);
+  final Rect? rect;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final selection = rect;
+    if (selection == null) return;
+    canvas.drawRect(
+      selection,
+      Paint()..color = const Color(0x334C97FF),
+    );
+    canvas.drawRect(
+      selection,
+      Paint()
+        ..color = const Color(0xFF4C97FF)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _MarqueePainter oldDelegate) =>
+      oldDelegate.rect != rect;
 }
 
 class _CanvasMinimap extends StatelessWidget {
