@@ -220,8 +220,8 @@ void main() {
       expect(machineTurtle.moves, interpreterTurtle.moves);
       expect(machineTurtle.turns, interpreterTurtle.turns);
       expect(machineTurtle.messages, interpreterTurtle.messages);
-      expect(machineTurtle.moves, [5, 6, 7, 14]);
-      expect(machineTurtle.turns, isEmpty);
+      expect(machineTurtle.moves, [4, 5, 10]);
+      expect(machineTurtle.turns, [90]);
       expect(machineTurtle.messages, ['5']);
     });
   });
