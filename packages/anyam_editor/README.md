@@ -32,3 +32,16 @@ cd packages/anyam_editor
 flutter test
 flutter analyze
 ```
+
+## Reversible debugging
+
+The workspace records instruction-boundary checkpoints while a program runs.
+The output panel's Back and Forward controls navigate those recorded states
+without re-executing instructions. Each checkpoint includes VM-owned state and
+the editor's built-in turtle position, heading, pen state, drawing segments, and
+speech history.
+
+This is a bounded-to-the-current-run timeline, not a general rollback mechanism
+for arbitrary extensions. Side effects performed by extension operations
+outside the workspace snapshot contract are not undone when navigating history.
+Starting a new run or click-handler execution creates a new timeline.
