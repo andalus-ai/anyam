@@ -63,8 +63,7 @@ The template renderer creates project files; it is separate from Anyam IR
 code generation. The Flutter starter is a project scaffold, not yet an
 IR-to-Flutter widget compiler.
 
-
-## Target feature support
+## IR target feature support
 
 Targets can opt into whole-program feature validation by passing
 `supportedFeatures` to `Target`. Generation checks statements, nested bodies,
@@ -73,5 +72,46 @@ reported together through `CodegenException.diagnostics`, with each diagnostic
 retaining its originating block ID.
 
 Leaving `supportedFeatures` null preserves unchecked behavior for existing
-custom targets. Extension operations must also provide a template for the
-selected language.
+custom targets. Extension operations must provide a template for the selected
+language.
+
+## Registering custom operations
+
+A custom IR statement uses `Custom(blockId, operationName, arguments)`.
+Pass the operation definitions to `generate` or `generateMapped` as the
+optional third argument. The map key must match `Custom.op`; each `Op`
+contains the runtime implementation and a map of target-language Mustache
+templates. Template variables correspond to the named IR arguments.
+
+~~~dart
+final operations = <String, Op>{
+  'pulse': Op(
+    (turtle, args) {
+      // Runtime behavior for the interpreter.
+      turtle.say('pulse ${args['count']}');
+    },
+    {
+      'Python': 'print("pulse {{count}}")',
+      'JavaScript': 'console.log("pulse {{count}}");',
+    },
+  ),
+};
+
+final program = Program([
+  Custom('pulse-block-1', 'pulse', {'count': NumLit(3)}),
+]);
+
+final python = generate(program, 'Python', operations);
+~~~
+
+Register a template for every target that should support the operation.
+Generation fails with an `unsupported_operation` diagnostic when the operation
+is unknown or has no template for the selected language. The diagnostic keeps
+the custom statement's `blockId`, which also appears in the source map from
+`generateMapped`. Runtime behavior and code-generation templates are separate:
+a target template does not make an operation executable by the interpreter.
+
+The operation map is supplied by the host alongside the program; extensions
+should contribute their `Op` definitions during the host's explicit compiled
+extension-registration step. Anyam does not load or execute downloaded Dart
+code as an extension.
