@@ -55,7 +55,24 @@ class BytecodeInstruction {
 /// Immutable, deterministic instruction stream for one compiled program.
 class BytecodeProgram {
   factory BytecodeProgram(Iterable<BytecodeInstruction> instructions) {
-    final immutable = List<BytecodeInstruction>.unmodifiable(instructions);
+    // Freeze each instruction's argument map as well as the outer list. A
+    // caller may have constructed an instruction with a mutable map; retaining
+    // that map would let the executable program change after its signature was
+    // calculated.
+    final immutable = List<BytecodeInstruction>.unmodifiable([
+      for (final instruction in instructions)
+        BytecodeInstruction(
+          op: instruction.op,
+          blockId: instruction.blockId,
+          expression: instruction.expression,
+          condition: instruction.condition,
+          name: instruction.name,
+          add: instruction.add,
+          arguments: Map.unmodifiable(instruction.arguments),
+          jumpTarget: instruction.jumpTarget,
+          loopStart: instruction.loopStart,
+        ),
+    ]);
     return BytecodeProgram._(immutable, _signature(immutable));
   }
 
