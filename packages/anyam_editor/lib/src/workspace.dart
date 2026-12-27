@@ -177,6 +177,33 @@ class Workspace extends ChangeNotifier implements Turtle {
   }
   bool isStatement(Block b) =>
       b.type == stackType || registry[b.type].kind == 'statement';
+  /// Move the selected floating blocks with [block] in a single undoable edit.
+  void floatSelected(
+    Block block,
+    double x,
+    double y,
+    Iterable<String> selectedIds,
+  ) {
+    final selected = selectedIds.toSet()..remove(block.id);
+    final origin = block.at;
+    final dx = origin == null ? 0.0 : x - origin.$1;
+    final dy = origin == null ? 0.0 : y - origin.$2;
+    final loose = block.type != stackType && isStatement(block)
+        ? Block(_newId(), stackType, const {}, {
+            'body': [block.place(null)]
+          })
+        : block;
+    _commit([
+      for (final current in blocks)
+        if (current.id == block.id)
+          ...[]
+        else if (selected.contains(current.id) && current.at case (final px, final py))
+          current.place((max(0, px + dx), max(0, py + dy)))
+        else
+          current,
+      loose.place((x, y)),
+    ]);
+  }
   void float(Block block, double x, double y) {
     final loose = block.type != stackType && isStatement(block)
         ? Block(_newId(), stackType, const {}, {
