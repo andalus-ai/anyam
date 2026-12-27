@@ -67,11 +67,11 @@ This roadmap is a sequencing proposal, not a release-date commitment. It favors 
 
 ## Phase 5 — Code generation
 
-- [ ] Introduce an explicit generator target registry.
+- [x] Introduce an explicit generator target registry.
 - [x] Declare target feature support and unsupported-feature diagnostics.
 - [x] Add golden tests for Dart, Python, and JavaScript output.
 - [x] Verify deterministic output for equivalent IR.
-- [ ] Document custom operation/template registration.
+- [x] Document and test custom operation/template registration and unsupported-target diagnostics.
 
 **Exit criteria:** generators either emit correct deterministic output or explain exactly which feature is unsupported.
 
