@@ -13,6 +13,7 @@ void main() {
           child: BlockPathHitTest(
             shape: 'reporter',
             child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
               onTap: () => taps++,
               child: const SizedBox(width: 100, height: 40),
             ),
