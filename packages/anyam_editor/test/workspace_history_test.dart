@@ -1,0 +1,114 @@
+import 'package:anyam_core/anyam_core.dart';
+import 'package:anyam_editor/anyam_editor.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+BlockDef _moveDef() => BlockDef(
+      'move',
+      'Move',
+      'stack',
+      0xFF000000,
+      const {'steps': '10'},
+      (block, scope) => Move(block.id, scope.expr(block.values['steps']!)),
+    );
+
+BlockDef _turnDef() => BlockDef(
+      'turn',
+      'Turn',
+      'stack',
+      0xFF000000,
+      const {'degrees': '90'},
+      (block, scope) => Turn(block.id, scope.expr(block.values['degrees']!)),
+    );
+
+BlockDef _assignDef() => BlockDef(
+      'assign',
+      'Set',
+      'stack',
+      0xFF000000,
+      const {'value': '7'},
+      (block, scope) => Assign(
+        block.id,
+        'count',
+        scope.expr(block.values['value']!),
+        add: false,
+      ),
+    );
+
+void main() {
+  late Workspace workspace;
+
+  setUp(() {
+    final registry = BlockRegistry()
+      ..register(_moveDef())
+      ..register(_turnDef())
+      ..register(_assignDef());
+    workspace = Workspace(registry);
+  });
+
+  test('Back and Forward restore VM and built-in turtle state', () async {
+    workspace.blocks = [
+      Block('set-count', 'assign', const {'value': '7'}),
+      Block('move-east', 'move', const {'steps': '12'}),
+      Block('turn', 'turn', const {'degrees': '90'}),
+    ];
+
+    await workspace.run();
+
+    expect(workspace.historyLength, 4); // initial state + three instructions
+    expect(workspace.historyPosition, 4);
+    expect(workspace.variables['count'], 7);
+    expect(workspace.pos.dx, closeTo(12, 0.000001));
+    expect(workspace.pos.dy, closeTo(0, 0.000001));
+    expect(workspace.heading, 90);
+    expect(workspace.lines, hasLength(1));
+    expect(workspace.canStepBack, isTrue);
+    expect(workspace.canStepForward, isFalse);
+
+    workspace.stepBack(); // undo turn
+    expect(workspace.heading, 0);
+    expect(workspace.pos.dx, closeTo(12, 0.000001));
+    expect(workspace.variables['count'], 7);
+    expect(workspace.canStepForward, isTrue);
+
+    workspace.stepBack(); // undo move
+    expect(workspace.pos, Offset.zero);
+    expect(workspace.lines, isEmpty);
+    expect(workspace.variables['count'], 7);
+
+    workspace.stepBack(); // undo assignment
+    expect(workspace.variables, isEmpty);
+    expect(workspace.historyPosition, 1);
+    expect(workspace.canStepBack, isFalse);
+
+    workspace.stepForward();
+    expect(workspace.variables['count'], 7);
+    workspace.stepForward();
+    expect(workspace.pos.dx, closeTo(12, 0.000001));
+    workspace.stepForward();
+    expect(workspace.heading, 90);
+    expect(workspace.historyPosition, 4);
+    expect(workspace.canStepForward, isFalse);
+  });
+
+  test('a new run replaces the previous execution timeline', () async {
+    workspace.blocks = [
+      Block('move-east', 'move', const {'steps': '5'}),
+    ];
+
+    await workspace.run();
+    expect(workspace.historyLength, 2);
+    workspace.stepBack();
+    expect(workspace.pos, Offset.zero);
+
+    workspace.blocks = [
+      Block('move-east-again', 'move', const {'steps': '9'}),
+    ];
+    await workspace.run();
+
+    expect(workspace.historyLength, 2);
+    expect(workspace.historyPosition, 2);
+    expect(workspace.pos.dx, closeTo(9, 0.000001));
+    expect(workspace.canStepBack, isTrue);
+    expect(workspace.canStepForward, isFalse);
+  });
+}
