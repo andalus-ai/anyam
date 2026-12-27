@@ -183,18 +183,12 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
                           max(0, snapCanvasCoordinate(scenePoint.dx)),
                           max(0, snapCanvasCoordinate(scenePoint.dy)),
                         );
-                        final origin = details.data.at;
-                        if (origin != null &&
-                            _selectedBlockIds.contains(details.data.id)) {
-                          final dx = target.dx - origin.$1;
-                          final dy = target.dy - origin.$2;
-                          ws.moveFloatingBlocks(
-                            _selectedBlockIds.where((id) => id != details.data.id),
-                            dx,
-                            dy,
-                          );
-                        }
-                        ws.float(details.data, target.dx, target.dy);
+                        ws.floatSelected(
+                          details.data,
+                          target.dx,
+                          target.dy,
+                          _selectedBlockIds,
+                        );
                       },
                       builder: (_, __, ___) => CustomPaint(
                         painter: Weave(),
