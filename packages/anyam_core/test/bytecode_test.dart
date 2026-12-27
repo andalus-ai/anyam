@@ -74,6 +74,7 @@ void main() {
   });
 
 
+  group('BytecodeProgram immutability', () {
     test('freezes instruction arguments when creating a program', () {
       final arguments = <String, Expr>{'value': NumLit(7)};
       final instruction = BytecodeInstruction(
@@ -110,6 +111,7 @@ void main() {
         throwsUnsupportedError,
       );
     });
+  });
 
   group('AnyamMachine', () {
     test('step executes at most one instruction and can resume', () {
