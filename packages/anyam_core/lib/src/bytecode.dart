@@ -307,12 +307,16 @@ class MachineDiagnostic {
     required this.message,
     required this.blockId,
     required this.step,
+    required this.instructionIndex,
+    required this.op,
   });
 
   final String code;
   final String message;
   final String blockId;
   final int step;
+  final int instructionIndex;
+  final BytecodeOp op;
 }
 
 class LoopFrame {
@@ -372,12 +376,16 @@ class AnyamMachine {
     this.turtle, {
     this.ops = const {},
     this.maxSteps = 5000,
+    this.onTrace,
   });
 
   final BytecodeProgram program;
   final Turtle turtle;
   final Map<String, Op> ops;
   final int maxSteps;
+
+  /// Receives each instruction visit synchronously, before it executes.
+  final void Function(MachineTraceEvent event)? onTrace;
 
   final variables = <String, num>{};
   final _loopFrames = <LoopFrame>[];
@@ -425,6 +433,8 @@ class AnyamMachine {
         message: 'Execution stopped after $maxSteps instructions.',
         blockId: instruction.blockId,
         step: stepsExecuted,
+        instructionIndex: programCounter,
+        op: instruction.op,
       );
       status = MachineStatus.failed;
       return status;
@@ -432,12 +442,14 @@ class AnyamMachine {
 
     final currentPc = programCounter;
     stepsExecuted++;
-    trace.add(MachineTraceEvent(
+    final event = MachineTraceEvent(
       step: stepsExecuted,
       pc: currentPc,
       blockId: instruction.blockId,
       op: instruction.op,
-    ));
+    );
+    trace.add(event);
+    onTrace?.call(event);
 
     try {
       switch (instruction.op) {
@@ -502,10 +514,15 @@ class AnyamMachine {
           : MachineStatus.paused;
     } catch (error) {
       diagnostic = MachineDiagnostic(
-        code: 'runtime_error',
+        code: instruction.op == BytecodeOp.custom &&
+                ops[instruction.name] == null
+            ? 'unknown_runtime_operation'
+            : 'runtime_error',
         message: 'Execution failed: $error',
         blockId: instruction.blockId,
         step: stepsExecuted,
+        instructionIndex: currentPc,
+        op: instruction.op,
       );
       status = MachineStatus.failed;
     }
