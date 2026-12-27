@@ -32,6 +32,24 @@ class OutputPanel extends ConsumerWidget {
                   painter: Stage(ws), child: const SizedBox.expand()))),
       if (ws.error != null) Text(ws.error!),
       if (ws.said.isNotEmpty) Text('Said: ${ws.said.last}'),
+      if (ws.historyLength > 0)
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          child: Row(
+            children: [
+              TextButton(
+                onPressed: ws.canStepBack ? ws.stepBack : null,
+                child: const Text('Back'),
+              ),
+              TextButton(
+                onPressed: ws.canStepForward ? ws.stepForward : null,
+                child: const Text('Forward'),
+              ),
+              const SizedBox(width: 8),
+              Text('Step ${ws.historyPosition} / ${ws.historyLength}'),
+            ],
+          ),
+        ),
       if (ws.variables.isNotEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),

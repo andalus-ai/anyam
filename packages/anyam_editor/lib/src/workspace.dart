@@ -12,6 +12,24 @@ final workspace = ChangeNotifierProvider<Workspace>(
 const stackType = '_stack';
 const workspaceSchemaVersion = 2;
 
+class _WorkspaceCheckpoint {
+  const _WorkspaceCheckpoint({
+    required this.machine,
+    required this.position,
+    required this.heading,
+    required this.lines,
+    required this.said,
+    required this.state,
+  });
+
+  final MachineSnapshot machine;
+  final Offset position;
+  final double heading;
+  final List<(Offset, Offset)> lines;
+  final List<String> said;
+  final Map<String, Object> state;
+}
+
 class Workspace extends ChangeNotifier implements Turtle {
   Workspace(this.registry);
   final BlockRegistry registry;
@@ -373,6 +391,88 @@ class Workspace extends ChangeNotifier implements Turtle {
 
   /// A VM checkpoint at the most recently executed instruction boundary.
   MachineSnapshot? get runtimeSnapshot => _machine?.snapshot();
+
+  static const _maxHistoryEntries = 250;
+  final _history = <_WorkspaceCheckpoint>[];
+  int _historyCursor = -1;
+
+  bool get canStepBack => !running && _historyCursor > 0;
+  bool get canStepForward =>
+      !running && _historyCursor >= 0 && _historyCursor < _history.length - 1;
+  int get historyPosition => _historyCursor < 0 ? 0 : _historyCursor + 1;
+  int get historyLength => _history.length;
+
+  void _recordCheckpoint(AnyamMachine machine) {
+    if (_historyCursor < _history.length - 1) {
+      _history.removeRange(_historyCursor + 1, _history.length);
+    }
+    _history.add(_WorkspaceCheckpoint(
+      machine: machine.snapshot(),
+      position: pos,
+      heading: heading,
+      lines: List.unmodifiable(lines),
+      said: List.unmodifiable(said),
+      state: Map.unmodifiable(state),
+    ));
+    if (_history.length > _maxHistoryEntries) {
+      _history.removeAt(0);
+    }
+    _historyCursor = _history.length - 1;
+  }
+
+  void _restoreCheckpoint(int index) {
+    if (running || index < 0 || index >= _history.length) return;
+    final machine = _machine;
+    if (machine == null) return;
+    final checkpoint = _history[index];
+    machine.restore(checkpoint.machine);
+    pos = checkpoint.position;
+    heading = checkpoint.heading;
+    lines
+      ..clear()
+      ..addAll(checkpoint.lines);
+    said
+      ..clear()
+      ..addAll(checkpoint.said);
+    state
+      ..clear()
+      ..addAll(checkpoint.state);
+    runtimeTrace
+      ..clear()
+      ..addAll(checkpoint.machine.trace.map((event) =>
+          RuntimeTraceEvent(step: event.step, blockId: event.blockId)));
+    final vmDiagnostic = checkpoint.machine.diagnostic;
+    runtimeDiagnostic = vmDiagnostic == null
+        ? null
+        : RuntimeDiagnostic(
+            code: vmDiagnostic.code,
+            message: vmDiagnostic.message,
+            blockId: vmDiagnostic.blockId,
+            step: vmDiagnostic.step,
+          );
+    error = runtimeDiagnostic?.message;
+    active = checkpoint.machine.trace.isEmpty
+        ? null
+        : checkpoint.machine.trace.last.blockId;
+    final drawn = [
+      for (final (a, b) in lines) ((a.dx, a.dy), (b.dx, b.dy))
+    ];
+    solved = checkpoint.machine.status == MachineStatus.completed &&
+        (challenge?.matches(drawn) ?? false);
+    _historyCursor = index;
+    notifyListeners();
+  }
+
+  /// Restore the previous instruction boundary, including built-in turtle state.
+  void stepBack() {
+    if (canStepBack) _restoreCheckpoint(_historyCursor - 1);
+  }
+
+  /// Restore the next recorded instruction boundary without re-executing it.
+  void stepForward() {
+    if (canStepForward) _restoreCheckpoint(_historyCursor + 1);
+  }
+
   Future<void> run() async {
     error = null;
     diagnostic = null;
@@ -425,6 +525,10 @@ class Workspace extends ChangeNotifier implements Turtle {
       );
       machine.variables.addAll(initialVariables);
       _machine = machine;
+      _history
+        ..clear();
+      _historyCursor = -1;
+      _recordCheckpoint(machine);
 
       // The editor yields between VM instructions so stop requests, repainting,
       // and source-block highlighting remain responsive on the UI isolate.
@@ -443,6 +547,7 @@ class Workspace extends ChangeNotifier implements Turtle {
           notifyListeners();
         }
 
+        _recordCheckpoint(machine);
         if (status == MachineStatus.paused) machine.resume();
         if (status == MachineStatus.completed) done = true;
         if (status == MachineStatus.failed) break;
