@@ -228,7 +228,7 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
                     minScale: 0.25,
                     maxScale: 2.5,
                     boundaryMargin: const EdgeInsets.all(240),
-                    panEnabled: true,
+                    panEnabled: !_marqueeMode,
                     scaleEnabled: true,
                     child: DragTarget<Block>(
                       onAcceptWithDetails: (details) {
