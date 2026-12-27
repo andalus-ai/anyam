@@ -1,39 +1,34 @@
-<!--
-This README describes the package. If you publish this package to pub.dev,
-this README's contents appear on the landing page for your package.
+# Anyam editor
 
-For information about how to write a good package README, see the guide for
-[writing package pages](https://dart.dev/tools/pub/writing-package-pages).
+Flutter workspace editor and host runtime for Anyam block programs.
 
-For general information about developing packages, see the Dart guide for
-[creating packages](https://dart.dev/guides/libraries/create-packages)
-and the Flutter guide for
-[developing packages and plugins](https://flutter.dev/to/develop-packages).
--->
+## Runtime
 
-TODO: Put a short description of the package here that helps potential users
-know whether this package might be useful for them.
+The workspace compiles its validated IR to deterministic bytecode and executes
+it with `AnyamMachine`. The editor advances one VM instruction at a time,
+yielding to the Flutter event loop between instructions so the stage can repaint
+and Stop requests can be handled.
 
-## Features
+The workspace exposes:
 
-TODO: List what your package can do. Maybe include images, gifs, or videos.
+- `active`: source block ID for the most recently executed instruction.
+- `runtimeTrace`: instruction visits mapped to source block IDs.
+- `variables`: an immutable view of the current VM variable store.
+- `runtimeDiagnostic`: structured runtime failure details.
+- `runtimeSnapshot`: a VM-owned checkpoint at an instruction boundary.
 
-## Getting started
+Snapshots restore VM state only. They do not rewind drawing, speech, or other
+external host effects; those require a separate host snapshot/restore contract.
 
-TODO: List prerequisites and provide or point to information on how to
-start using the package.
+Click event handlers are compiled as their own instruction stream while
+preserving the current variable values.
 
-## Usage
+## Development
 
-TODO: Include short and useful examples for package users. Add longer examples
-to `/example` folder.
+Run the package checks from the repository workspace:
 
-```dart
-const like = 'sample';
+```sh
+cd packages/anyam_editor
+flutter test
+flutter analyze
 ```
-
-## Additional information
-
-TODO: Tell users more about the package: where to find more information, how to
-contribute to the package, how to file issues, what response they can expect
-from the package authors, and more.
