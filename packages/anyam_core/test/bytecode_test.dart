@@ -83,7 +83,7 @@ void main() {
             op: BytecodeOp.loopEnter,
             blockId: 'outer',
             expression: NumLit(2),
-            jumpTarget: 2,
+            jumpTarget: 1,
           ),
           BytecodeInstruction(
             op: BytecodeOp.loopNext,
