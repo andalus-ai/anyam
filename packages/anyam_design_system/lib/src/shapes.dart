@@ -110,8 +110,12 @@ Path _outline(Size size, {required bool cavity}) {
     ..close();
 }
 
-Path _hat(Size size) => Path.combine(PathOperation.union, _container(size),
-    Path()..addOval(const Rect.fromLTWH(0, -8, 80, 16)));
+/// A dome on a lowered top edge, so nothing paints outside the block.
+Path _hat(Size size) => Path.combine(
+    PathOperation.union,
+    Path.combine(PathOperation.difference, _container(size),
+        Path()..addRect(Rect.fromLTWH(0, 0, size.width, 8))),
+    Path()..addOval(const Rect.fromLTWH(0, 0, 80, 16)));
 
 final shapeRegistry = ShapeRegistry([
   BlockShape(id: 'hat', kind: BlockShapeKind.statementContainer,
