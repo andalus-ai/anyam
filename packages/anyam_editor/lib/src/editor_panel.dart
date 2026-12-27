@@ -50,6 +50,18 @@ class EditorPanel extends ConsumerStatefulWidget {
 class _EditorPanelState extends ConsumerState<EditorPanel> {
   final _transformation = TransformationController();
   final _viewportKey = GlobalKey();
+  final _selectedBlockIds = <String>{};
+
+  void _toggleSelection(String id) {
+    setState(() {
+      if (!_selectedBlockIds.add(id)) _selectedBlockIds.remove(id);
+    });
+  }
+
+  void _deleteSelection(Workspace ws) {
+    ws.removeMany(_selectedBlockIds);
+    setState(_selectedBlockIds.clear);
+  }
 
   @override
   void dispose() {
@@ -105,6 +117,19 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (_selectedBlockIds.isNotEmpty) ...[
+                  Text('${_selectedBlockIds.length} selected'),
+                  IconButton(
+                    tooltip: 'Delete selected blocks',
+                    onPressed: () => _deleteSelection(ws),
+                    icon: const Icon(Icons.delete_outline),
+                  ),
+                  IconButton(
+                    tooltip: 'Clear selection',
+                    onPressed: () => setState(_selectedBlockIds.clear),
+                    icon: const Icon(Icons.close),
+                  ),
+                ],
                 IconButton(
                   tooltip: 'Fit canvas to view',
                   onPressed: _fitToCanvas,
@@ -154,11 +179,22 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
                           _transformation,
                           viewportPoint,
                         );
-                        ws.float(
-                          details.data,
+                        final target = Offset(
                           max(0, snapCanvasCoordinate(scenePoint.dx)),
                           max(0, snapCanvasCoordinate(scenePoint.dy)),
                         );
+                        final origin = details.data.at;
+                        if (origin != null &&
+                            _selectedBlockIds.contains(details.data.id)) {
+                          final dx = target.dx - origin.$1;
+                          final dy = target.dy - origin.$2;
+                          ws.moveFloatingBlocks(
+                            _selectedBlockIds.where((id) => id != details.data.id),
+                            dx,
+                            dy,
+                          );
+                        }
+                        ws.float(details.data, target.dx, target.dy);
                       },
                       builder: (_, __, ___) => CustomPaint(
                         painter: Weave(),
@@ -185,9 +221,24 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
                                   curve: Curves.easeOutCubic,
                                   left: x,
                                   top: y,
-                                  child: b.type == stackType
-                                      ? LooseStack(b)
-                                      : BlockView(b),
+                                  child: GestureDetector(
+                                    behavior: HitTestBehavior.translucent,
+                                    onTap: () => _toggleSelection(b.id),
+                                    child: Container(
+                                      decoration: _selectedBlockIds.contains(b.id)
+                                          ? BoxDecoration(
+                                              border: Border.all(
+                                                color: Theme.of(context).colorScheme.secondary,
+                                                width: 2,
+                                              ),
+                                              borderRadius: BorderRadius.circular(6),
+                                            )
+                                          : null,
+                                      child: b.type == stackType
+                                          ? LooseStack(b)
+                                          : BlockView(b),
+                                    ),
+                                  ),
                                 ),
                           ]),
                         ),
