@@ -2,25 +2,102 @@
 
 ## 1. Current model
 
-Extensions are currently compiled Dart packages. Each extension implements the core `AnyamExtension` registration boundary and contributes block definitions and, where applicable, runtime/code-generation operations to a registry. The app explicitly imports and registers the built-in extension packages.
+Extensions are compiled Dart packages. Each extension implements the core
+`AnyamExtension` registration boundary, declares a stable reverse-domain ID,
+and contributes block definitions and, where applicable, runtime/code-generation
+operations. The app explicitly imports and registers the built-in extension
+packages.
 
-This is a good initial model: core owns the extension interface, while concrete extensions remain outside core. It is not yet a general-purpose runtime plugin loader.
+This is an explicit registration model, not a general-purpose runtime plugin
+loader. Anyam does not download or execute arbitrary Dart extension code.
 
-## 2. Authoring principles
+## 2. Extension identity
+
+Every extension must expose a stable ID:
+
+~~~dart
+class MotionExtension implements AnyamExtension {
+  @override
+  String get id => 'org.example.anyam.motion';
+
+  @override
+  void register(BlockRegistry registry) {
+    // Contribute definitions and operations.
+  }
+}
+~~~
+
+Use a reverse-domain identifier and keep it stable across releases. Do not use
+display names, package versions, or mutable labels as IDs. Register each
+extension once in a registry. Duplicate or malformed IDs are rejected.
+
+## 3. Registration behavior
+
+Use `buildRegistry` to construct the application registry:
+
+~~~dart
+final registry = buildRegistry([
+  MotionExtension(),
+  ControlExtension(),
+]);
+~~~
+
+Each extension is first evaluated in an isolated staging registry. Its
+contributions are committed only after registration completes and all
+collisions have been checked. A failure leaves the destination registry
+unchanged.
+
+- Duplicate extension IDs are rejected.
+- Duplicate block types across extensions are rejected.
+- Duplicate operation names are rejected; existing operations are never
+  silently replaced.
+- Block types and operation names are separate namespaces. A custom block may
+  intentionally lower to a custom IR operation with the same name.
+- Blank block types and operation names are invalid.
+
+For extensions that contribute custom IR operations, prefer the explicit
+`registerOperation(name, op)` method. The `ops` map remains available for
+compatibility, but now enforces the same duplicate and blank-name checks.
+
+## 4. Contributing runtime and generator behavior
+
+Register all required runtime operations for blocks that lower to custom IR
+operations. An operation contains its interpreter implementation and
+per-language source templates:
+
+~~~dart
+registry.registerOperation(
+  'pulse',
+  Op(
+    (turtle, args) => turtle.say('pulse ${args['count']}'),
+    {
+      'Python': 'print("pulse {{count}}")',
+      'JavaScript': 'console.log("pulse {{count}}");',
+    },
+  ),
+);
+~~~
+
+Provide templates only for targets that can faithfully represent the behavior.
+The generator reports unsupported operations rather than emitting misleading
+source. Runtime behavior and generated source templates are separate
+contributions and must both be tested.
+
+## 5. Authoring principles
 
 - Give every extension a focused responsibility and stable identity.
-- Keep block semantics in the extension/core language layer; keep Flutter widgets in presentation packages.
-- Register all required runtime operations for blocks that lower to custom IR operations.
-- Register generator mappings where a target can represent the behavior.
-- Avoid relying on registration order. If order matters, declare and validate it.
-- Test registration, lowering, runtime behavior, serialization, and code generation.
+- Keep block semantics in the extension/core language layer; keep Flutter
+  widgets in presentation packages.
+- Avoid relying on registration order.
+- Test registration, lowering, runtime behavior, serialization, and code
+  generation.
 - Do not execute arbitrary downloaded Dart code as an extension.
 
-## 3. Proposed manifest
+## 6. Future manifest and lifecycle
 
 A future extension package may include an `anyam_extension.yaml` manifest:
 
-```yaml
+~~~yaml
 id: org.example.anyam.motion
 name: Motion
 version: 1.0.0
@@ -37,27 +114,17 @@ contributes:
   generators:
     - python
     - javascript
-```
+~~~
 
-This is illustrative and not a currently supported manifest schema. The exact schema and dependency-resolution policy are open decisions.
+This is illustrative and is not a supported manifest schema. Compatibility
+ranges, dependency resolution, and manifest validation remain future work.
+The current host should continue to import compiled extension packages and
+register their objects explicitly.
 
-## 4. Proposed lifecycle
+## 7. Compatibility expectations
 
-A future extension manager should:
-
-1. read and validate manifests;
-2. resolve extension and Anyam SDK compatibility;
-3. detect duplicate IDs and dependency cycles;
-4. construct an isolated registration context;
-5. register definitions, runtime operations, and generator contributions;
-6. expose diagnostics when registration fails.
-
-For now, the host app should continue to register compiled extension objects explicitly.
-
-## 5. Compatibility expectations
-
-- Extension IDs and contributed block IDs should be stable.
-- Extensions should declare which language/SDK versions they support once manifests exist.
+- Extension IDs and contributed block IDs should remain stable.
 - Breaking changes to extension-facing interfaces require migration guidance.
-- A block must not be considered executable unless the required runtime operation is registered.
-- A target generator must report unsupported extension behavior rather than emit misleading code.
+- A block must not be considered executable unless its required runtime
+  operation is registered.
+- A target generator must report unsupported extension behavior.
