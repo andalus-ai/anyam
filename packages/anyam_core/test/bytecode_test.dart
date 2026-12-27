@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 class RecordingTurtle implements Turtle {
   final moves = <num>[];
   final turns = <num>[];
+  final messages = <String>[];
 
   @override
   void move(num steps) => moves.add(steps);
@@ -12,7 +13,7 @@ class RecordingTurtle implements Turtle {
   void turn(num degrees) => turns.add(degrees);
 
   @override
-  void say(String text) {}
+  void say(String text) => messages.add(text);
 
   @override
   Map<String, Object> get state => const {};
@@ -144,7 +145,6 @@ void main() {
       expect(machine.diagnostic?.blockId, 'custom');
     });
 
-
     test('rejects a snapshot from a different bytecode program', () {
       final compiler = BytecodeCompiler();
       final first = AnyamMachine(
@@ -174,6 +174,55 @@ void main() {
 
       expect(machine.run(), MachineStatus.failed);
       expect(machine.diagnostic?.code, 'step_limit_exceeded');
+    });
+
+    test('matches interpreter results for variables, nested control flow, and effects', () async {
+      final program = <Stmt>[
+        Assign('set-count', 'count', NumLit(2), add: false),
+        Repeat('repeat-three', NumLit(3), [
+          Assign('increment-count', 'count', NumLit(1), add: true),
+          If(
+            'check-count',
+            Compare(VarRef('count'), '>', NumLit(3)),
+            [Move('move-count', VarRef('count'))],
+            [Turn('turn-fallback', NumLit(90))],
+          ),
+        ]),
+        Move('move-final', Binary(VarRef('count'), '*', NumLit(2))),
+        Custom('say-count', 'test.say', {'value': VarRef('count')}),
+      ];
+      final interpreterTurtle = RecordingTurtle();
+      final machineTurtle = RecordingTurtle();
+      final interpreter = Interpreter(
+        interpreterTurtle,
+        (_) async => true,
+        {
+          'test.say': Op(
+            (turtle, args) => turtle.say(args['value'].toString()),
+            const {},
+          ),
+        },
+      );
+      final machine = AnyamMachine(
+        BytecodeCompiler().compile(program),
+        machineTurtle,
+        ops: {
+          'test.say': Op(
+            (turtle, args) => turtle.say(args['value'].toString()),
+            const {},
+          ),
+        },
+      );
+
+      expect(await interpreter.run(program), isTrue);
+      expect(machine.run(), MachineStatus.completed);
+      expect(machine.variables, interpreter.variables);
+      expect(machineTurtle.moves, interpreterTurtle.moves);
+      expect(machineTurtle.turns, interpreterTurtle.turns);
+      expect(machineTurtle.messages, interpreterTurtle.messages);
+      expect(machineTurtle.moves, [5, 6, 7, 14]);
+      expect(machineTurtle.turns, isEmpty);
+      expect(machineTurtle.messages, ['5']);
     });
   });
 }
