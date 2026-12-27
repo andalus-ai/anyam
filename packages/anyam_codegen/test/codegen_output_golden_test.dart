@@ -30,7 +30,7 @@ void main() {
       );
       expect(
         code,
-        contains('};\n\n\nturtle.move(12);\nturtle.turn(90);\n'),
+        contains('};\n\nturtle.move(12);\nturtle.turn(90);\n'),
       );
     });
 
