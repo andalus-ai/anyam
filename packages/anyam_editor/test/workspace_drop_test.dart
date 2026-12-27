@@ -61,6 +61,38 @@ void main() {
     expect(workspace.blocks.last.slots['body'], isEmpty);
   });
 
+  test('moves a selected group together as one undoable edit', () {
+    final a = Block('a', 'statement', const {}).place((32, 48));
+    final b = Block('b', 'statement', const {}).place((96, 112));
+    workspace.blocks = [a, b];
+
+    workspace.floatSelected(a, 56, 32, ['a', 'b']);
+
+    expect(workspace.blocks, hasLength(2));
+    expect(workspace.blocks.first.at, (56.0, 32.0));
+    expect(workspace.blocks.last.at, (120.0, 96.0));
+
+    workspace.undo();
+    expect(workspace.blocks.map((block) => block.id), ['a', 'b']);
+    expect(workspace.blocks.map((block) => block.at), [
+      (32.0, 48.0),
+      (96.0, 112.0),
+    ]);
+  });
+
+  test('removes a multi-selection as one undoable edit', () {
+    final a = Block('a', 'statement', const {});
+    final b = Block('b', 'statement', const {});
+    final c = Block('c', 'statement', const {});
+    workspace.blocks = [a, b, c];
+
+    workspace.removeMany(['a', 'c']);
+    expect(workspace.blocks.map((block) => block.id), ['b']);
+
+    workspace.undo();
+    expect(workspace.blocks.map((block) => block.id), ['a', 'b', 'c']);
+  });
+
   test('does not accept value blocks in statement gaps', () {
     final reporter = Block('r', 'reporter', const {});
     workspace.blocks = [reporter];
