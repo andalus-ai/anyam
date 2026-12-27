@@ -73,6 +73,44 @@ void main() {
     });
   });
 
+
+    test('freezes instruction arguments when creating a program', () {
+      final arguments = <String, Expr>{'value': NumLit(7)};
+      final instruction = BytecodeInstruction(
+        op: BytecodeOp.custom,
+        blockId: 'custom',
+        name: 'test.capture',
+        arguments: arguments,
+      );
+      final program = BytecodeProgram([instruction]);
+      final signature = program.signature;
+
+      arguments['value'] = NumLit(99);
+      expect(program.signature, signature);
+      expect(program.instructions.single.arguments['value'], NumLit(7));
+      expect(
+        () => program.instructions.single.arguments['value'] = NumLit(12),
+        throwsUnsupportedError,
+      );
+    });
+
+    test('does not expose a mutable instruction list', () {
+      final program = BytecodeCompiler().compile([
+        Move('move', NumLit(1)),
+      ]);
+
+      expect(
+        () => program.instructions.add(
+          const BytecodeInstruction(
+            op: BytecodeOp.turn,
+            blockId: 'turn',
+            expression: NumLit(90),
+          ),
+        ),
+        throwsUnsupportedError,
+      );
+    });
+
   group('AnyamMachine', () {
     test('step executes at most one instruction and can resume', () {
       final turtle = RecordingTurtle();
