@@ -1,3 +1,5 @@
+import 'dart:ui' show Offset;
+
 import 'package:anyam_core/anyam_core.dart';
 import 'package:anyam_editor/anyam_editor.dart';
 import 'package:flutter_test/flutter_test.dart';
