@@ -87,7 +87,7 @@ void main() {
 
       arguments['value'] = NumLit(99);
       expect(program.signature, signature);
-      expect(program.instructions.single.arguments['value'], NumLit(7));
+      expect(program.instructions.single.arguments['value']?.toJson(), NumLit(7).toJson());
       expect(
         () => program.instructions.single.arguments['value'] = NumLit(12),
         throwsUnsupportedError,
@@ -101,7 +101,7 @@ void main() {
 
       expect(
         () => program.instructions.add(
-          const BytecodeInstruction(
+          BytecodeInstruction(
             op: BytecodeOp.turn,
             blockId: 'turn',
             expression: NumLit(90),
