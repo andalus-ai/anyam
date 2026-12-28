@@ -1,14 +1,13 @@
 import 'language.dart';
 
-/// Implement this to add blocks without touching the editor.
-abstract interface class AnyamExtension {
-  void register(BlockRegistry r);
-}
-
+/// Builds a registry by registering each extension as an atomic contribution.
+///
+/// If an extension fails validation, no definitions or operations from that
+/// extension are committed to the returned registry.
 BlockRegistry buildRegistry(List<AnyamExtension> extensions) {
-  final r = BlockRegistry();
-  for (final e in extensions) {
-    e.register(r);
+  final registry = BlockRegistry();
+  for (final extension in extensions) {
+    registry.registerExtension(extension);
   }
-  return r;
+  return registry;
 }
