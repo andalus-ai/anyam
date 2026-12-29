@@ -45,6 +45,12 @@ class OutputPanel extends ConsumerWidget {
                 onPressed: ws.canStepForward ? ws.stepForward : null,
                 child: const Text('Forward'),
               ),
+              TextButton(
+                onPressed: ws.canContinueFromHistory
+                    ? ws.continueFromHistory
+                    : null,
+                child: const Text('Continue'),
+              ),
               const SizedBox(width: 8),
               Text('Step ${ws.historyPosition} / ${ws.historyLength}'),
             ],
