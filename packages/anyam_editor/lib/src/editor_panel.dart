@@ -168,7 +168,7 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
           alignment: Alignment.centerRight,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            child: Row(
+            child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
                 IconButton(
@@ -214,7 +214,7 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
                   icon: const Icon(Icons.add),
                 ),
               ],
-            ),
+            )),
           ),
         ),
         Expanded(

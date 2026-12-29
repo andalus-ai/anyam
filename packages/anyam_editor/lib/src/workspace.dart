@@ -113,7 +113,10 @@ class Workspace extends ChangeNotifier implements Turtle {
     if (parent == null) return true;
     if (contains(block, parent)) return false;
     final target = _find(blocks, parent);
-    return target != null && registry[target.type].slots.contains(slot);
+    if (target == null) return false;
+    // A loose stack is not a registered block; it only has a body.
+    if (target.type == stackType) return slot == 'body';
+    return registry[target.type].slots.contains(slot);
   }
 
   /// Insert or move [block]. A null [parent] means the top level.

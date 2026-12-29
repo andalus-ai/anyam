@@ -35,7 +35,7 @@ class OutputPanel extends ConsumerWidget {
       if (ws.historyLength > 0)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          child: Row(
+          child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(
             children: [
               TextButton(
                 onPressed: ws.canStepBack ? ws.stepBack : null,
@@ -48,7 +48,7 @@ class OutputPanel extends ConsumerWidget {
               const SizedBox(width: 8),
               Text('Step ${ws.historyPosition} / ${ws.historyLength}'),
             ],
-          ),
+          )),
         ),
       if (ws.variables.isNotEmpty)
         Padding(
