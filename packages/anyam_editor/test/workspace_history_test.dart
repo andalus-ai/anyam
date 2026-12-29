@@ -210,10 +210,12 @@ void main() {
     workspace.pauseExecution();
     await Future<void>.delayed(const Duration(milliseconds: 160));
 
-    expect(workspace.executionFrames, hasLength(1));
-    expect(workspace.executionFrames.single.blockId, 'repeat-context');
-    expect(workspace.executionFrames.single.kind, 'loop');
-    expect(workspace.executionFrames.single.iteration, 1);
+    expect(workspace.executionFrames.map((frame) => frame.blockId), [
+      'repeat-context',
+      'set-count',
+    ]);
+    expect(workspace.executionFrames.first.kind, 'loop');
+    expect(workspace.executionFrames.first.iteration, 1);
 
     workspace.stepInto();
     await Future<void>.delayed(const Duration(milliseconds: 160));
