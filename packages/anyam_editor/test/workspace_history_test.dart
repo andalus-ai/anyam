@@ -1,0 +1,333 @@
+import 'dart:ui' show Offset;
+
+import 'package:anyam_core/anyam_core.dart';
+import 'package:anyam_editor/anyam_editor.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+BlockDef _moveDef() => BlockDef(
+      'move',
+      'Move',
+      'stack',
+      0xFF000000,
+      const {'steps': '10'},
+      (block, scope) => Move(block.id, scope.expr(block.values['steps']!)),
+    );
+
+BlockDef _turnDef() => BlockDef(
+      'turn',
+      'Turn',
+      'stack',
+      0xFF000000,
+      const {'degrees': '90'},
+      (block, scope) => Turn(block.id, scope.expr(block.values['degrees']!)),
+    );
+
+BlockDef _assignDef() => BlockDef(
+      'assign',
+      'Set',
+      'stack',
+      0xFF000000,
+      const {'value': '7'},
+      (block, scope) => Assign(
+        block.id,
+        'count',
+        scope.expr(block.values['value']!),
+        add: false,
+      ),
+    );
+
+BlockDef _repeatDef() => BlockDef(
+      'repeat',
+      'Repeat {count}',
+      'cavity',
+      0xFF000000,
+      const {'count': '3'},
+      (block, scope) => Repeat(
+        block.id,
+        scope.expr(block.values['count']!),
+        scope.lower(block.slots['body']!),
+      ),
+      slots: const ['body'],
+    );
+
+void main() {
+  late Workspace workspace;
+
+  setUp(() {
+    final registry = BlockRegistry()
+      ..register(_moveDef())
+      ..register(_turnDef())
+      ..register(_assignDef())
+      ..register(_repeatDef());
+    workspace = Workspace(registry);
+  });
+
+  test('Back and Forward restore VM and built-in turtle state', () async {
+    workspace.blocks = [
+      Block('set-count', 'assign', const {'value': '7'}),
+      Block('move-east', 'move', const {'steps': '12'}),
+      Block('turn', 'turn', const {'degrees': '90'}),
+    ];
+
+    await workspace.run();
+
+    expect(workspace.runtimeTrace, hasLength(3));
+    expect(workspace.runtimeTrace.map((event) => event.instructionIndex), [0, 1, 2]);
+    expect(workspace.runtimeTrace.map((event) => event.op), [BytecodeOp.assign, BytecodeOp.move, BytecodeOp.turn]);
+
+    expect(workspace.historyLength, 4); // initial state + three instructions
+    expect(workspace.historyPosition, 4);
+    expect(workspace.variables['count'], 7);
+    expect(workspace.pos.dx, closeTo(12, 0.000001));
+    expect(workspace.pos.dy, closeTo(0, 0.000001));
+    expect(workspace.heading, 90);
+    expect(workspace.lines, hasLength(1));
+    expect(workspace.canStepBack, isTrue);
+    expect(workspace.canStepForward, isFalse);
+
+    workspace.selectTraceEvent(1); // restore the checkpoint after move
+    expect(workspace.selectedTraceIndex, 1);
+    expect(workspace.pos.dx, closeTo(12, 0.000001));
+    expect(workspace.heading, 0);
+    expect(workspace.runtimeTrace, hasLength(3)); // keep the full timeline selectable
+    expect(workspace.runtimeTrace.last.blockId, 'turn');
+    expect(workspace.canStepForward, isTrue);
+
+    workspace.selectTraceEvent(2); // restore the checkpoint after turn
+    expect(workspace.selectedTraceIndex, 2);
+    expect(workspace.heading, 90);
+
+    workspace.stepBack(); // undo turn
+    expect(workspace.heading, 0);
+    expect(workspace.pos.dx, closeTo(12, 0.000001));
+    expect(workspace.variables['count'], 7);
+    expect(workspace.canStepForward, isTrue);
+
+    workspace.stepBack(); // undo move
+    expect(workspace.pos, Offset.zero);
+    expect(workspace.lines, isEmpty);
+    expect(workspace.variables['count'], 7);
+
+    workspace.stepBack(); // undo assignment
+    expect(workspace.variables, isEmpty);
+    expect(workspace.historyPosition, 1);
+    expect(workspace.canStepBack, isFalse);
+
+    workspace.stepForward();
+    expect(workspace.variables['count'], 7);
+    workspace.stepForward();
+    expect(workspace.pos.dx, closeTo(12, 0.000001));
+    workspace.stepForward();
+    expect(workspace.heading, 90);
+    expect(workspace.historyPosition, 4);
+    expect(workspace.canStepForward, isFalse);
+  });
+
+  test('pause, step into, and step over control live execution', () async {
+    workspace.blocks = [
+      Block('move-east', 'move', const {'steps': '10'}),
+      Block('move-east-again', 'move', const {'steps': '10'}),
+      Block('turn', 'turn', const {'degrees': '90'}),
+      Block('move-north', 'move', const {'steps': '5'}),
+    ];
+
+    final execution = workspace.run();
+    workspace.pauseExecution();
+    await Future<void>.delayed(const Duration(milliseconds: 160));
+
+    expect(workspace.running, isTrue);
+    expect(workspace.executionPaused, isTrue);
+    expect(workspace.runtimeTrace, hasLength(1));
+    expect(workspace.pos.dx, closeTo(10, 0.000001));
+
+    workspace.stepOver();
+    await Future<void>.delayed(const Duration(milliseconds: 160));
+    expect(workspace.executionPaused, isTrue);
+    expect(workspace.runtimeTrace, hasLength(2));
+    expect(workspace.pos.dx, closeTo(20, 0.000001));
+
+    workspace.stepInto();
+    await Future<void>.delayed(const Duration(milliseconds: 160));
+    expect(workspace.executionPaused, isTrue);
+    expect(workspace.runtimeTrace, hasLength(3));
+    expect(workspace.heading, 90);
+
+    workspace.resumeExecution();
+    await execution;
+    expect(workspace.running, isFalse);
+    expect(workspace.pos.dx, closeTo(20, 0.000001));
+    expect(workspace.pos.dy, closeTo(5, 0.000001));
+    expect(workspace.runtimeTrace, hasLength(4));
+  });
+
+  test('step over completes a structured repeat block', () async {
+    workspace.blocks = [
+      Block('before-repeat', 'move', const {'steps': '1'}),
+      Block('repeat-three', 'repeat', const {'count': '3'}, {
+        'body': [Block('inside-repeat', 'move', const {'steps': '2'})],
+      }),
+      Block('after-repeat', 'move', const {'steps': '10'}),
+    ];
+
+    final execution = workspace.run();
+    workspace.pauseExecution();
+    await Future<void>.delayed(const Duration(milliseconds: 160));
+    expect(workspace.executionPaused, isTrue);
+    expect(workspace.runtimeTrace.map((event) => event.blockId), ['before-repeat']);
+
+    workspace.stepOver();
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    expect(workspace.executionPaused, isTrue);
+    expect(workspace.runtimeTrace.map((event) => event.blockId), [
+      'before-repeat',
+      'repeat-three',
+      'inside-repeat',
+      'repeat-three',
+      'inside-repeat',
+      'repeat-three',
+      'inside-repeat',
+      'repeat-three',
+    ]);
+    expect(workspace.pos.dx, closeTo(7, 0.000001));
+
+    workspace.resumeExecution();
+    await execution;
+    expect(workspace.pos.dx, closeTo(17, 0.000001));
+    expect(workspace.runtimeTrace.last.blockId, 'after-repeat');
+  });
+
+  test('workspace exposes live nested frames and variables', () async {
+    workspace.blocks = [
+      Block('repeat-context', 'repeat', const {'count': '2'}, {
+        'body': [
+          Block('set-count', 'assign', const {'value': '7'}),
+          Block('move-inside', 'move', const {'steps': '1'}),
+        ],
+      }),
+    ];
+
+    final execution = workspace.run();
+    workspace.pauseExecution();
+    await Future<void>.delayed(const Duration(milliseconds: 160));
+
+    expect(workspace.executionFrames.map((frame) => frame.blockId), [
+      'repeat-context',
+      'set-count',
+    ]);
+    expect(workspace.executionFrames.first.kind, 'loop');
+    expect(workspace.executionFrames.first.iteration, 1);
+
+    workspace.stepInto();
+    await Future<void>.delayed(const Duration(milliseconds: 160));
+    expect(workspace.variables['count'], 7);
+    expect(workspace.executionFrames.map((frame) => frame.blockId), [
+      'repeat-context',
+      'move-inside',
+    ]);
+
+    workspace.stop();
+    await execution;
+  });
+
+  test('a new run replaces the previous execution timeline', () async {
+    workspace.blocks = [
+      Block('move-east', 'move', const {'steps': '5'}),
+    ];
+
+    await workspace.run();
+    expect(workspace.historyLength, 2);
+    workspace.stepBack();
+    expect(workspace.pos, Offset.zero);
+
+    workspace.blocks = [
+      Block('move-east-again', 'move', const {'steps': '9'}),
+    ];
+    await workspace.run();
+
+    expect(workspace.historyLength, 2);
+    expect(workspace.historyPosition, 2);
+    expect(workspace.pos.dx, closeTo(9, 0.000001));
+    expect(workspace.canStepBack, isTrue);
+    expect(workspace.canStepForward, isFalse);
+  });
+
+  test('Continue branches from the selected checkpoint', () async {
+    workspace.blocks = [
+      Block('set-count', 'assign', const {'value': '7'}),
+      Block('move-east', 'move', const {'steps': '12'}),
+      Block('turn', 'turn', const {'degrees': '90'}),
+    ];
+
+    await workspace.run();
+    expect(workspace.canContinueFromHistory, isFalse);
+
+    workspace.stepBack();
+    expect(workspace.historyPosition, 3);
+    expect(workspace.heading, 0);
+    expect(workspace.canContinueFromHistory, isTrue);
+
+    await workspace.continueFromHistory();
+
+    expect(workspace.heading, 90);
+    expect(workspace.pos.dx, closeTo(12, 0.000001));
+    expect(workspace.variables['count'], 7);
+    expect(workspace.historyPosition, 4);
+    expect(workspace.historyLength, 4);
+    expect(workspace.canStepForward, isFalse);
+    expect(workspace.canContinueFromHistory, isFalse);
+  });
+
+  test('editing the program invalidates incompatible execution history', () async {
+    workspace.blocks = [
+      Block('move-east', 'move', const {'steps': '5'}),
+      Block('turn', 'turn', const {'degrees': '90'}),
+    ];
+
+    await workspace.run();
+    workspace.stepBack();
+    expect(workspace.canStepForward, isTrue);
+    expect(workspace.runtimeSnapshot, isNotNull);
+
+    workspace.edit('move-east', 'steps', '20');
+
+    expect(workspace.historyLength, 0);
+    expect(workspace.historyPosition, 0);
+    expect(workspace.canStepBack, isFalse);
+    expect(workspace.canStepForward, isFalse);
+    expect(workspace.canContinueFromHistory, isFalse);
+    expect(workspace.runtimeSnapshot, isNull);
+    expect(workspace.variables, isEmpty);
+    expect(workspace.pos, Offset.zero);
+    expect(workspace.heading, 0);
+    expect(workspace.lines, isEmpty);
+  });
+
+  test('undo and redo edits also invalidate execution history', () async {
+    workspace.blocks = [
+      Block('move-east', 'move', const {'steps': '5'}),
+    ];
+
+    await workspace.run();
+    workspace.edit('move-east', 'steps', '8');
+    expect(workspace.historyLength, 0);
+
+    workspace.undo();
+    expect(workspace.blocks.single.values['steps'], '5');
+    expect(workspace.historyLength, 0);
+    expect(workspace.runtimeSnapshot, isNull);
+
+    workspace.redo();
+    expect(workspace.blocks.single.values['steps'], '8');
+    expect(workspace.historyLength, 0);
+    expect(workspace.runtimeSnapshot, isNull);
+  });
+
+  test('blocks cannot be mutated without going through the setter', () {
+    workspace.blocks = [Block('move-east', 'move', const {'steps': '5'})];
+    final view = workspace.blocks;
+
+    expect(() => view.add(Block('turn', 'turn')), throwsUnsupportedError);
+    expect(() => view[0] = Block('turn', 'turn'), throwsUnsupportedError);
+    expect(workspace.blocks.single.id, 'move-east');
+  });
+}

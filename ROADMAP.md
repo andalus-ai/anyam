@@ -59,6 +59,9 @@ This roadmap is a sequencing proposal, not a release-date commitment. It favors 
 - [ ] Define deterministic runtime operation contracts for extensions.
 - [x] Record VM and built-in workspace state at instruction boundaries for reversible editor history.
 - [x] Add Back/Forward navigation over recorded execution checkpoints.
+- [x] Continue execution from a historical checkpoint, truncating the abandoned future branch.
+- [x] Invalidate stale execution history when the edited program changes, including undo/redo.
+- [ ] Recompile edited programs and resume from explicitly compatible source checkpoints.
 - [x] Compile typed IR into deterministic flat bytecode with source block mappings.
 - [x] Add an explicit VM with program counter, variable store, and loop-frame stack.
 - [x] Support pause, resume, and single-instruction stepping at VM instruction boundaries.

@@ -1,43 +1,95 @@
 # Core bytecode VM
 
-The core bytecode VM is the first implementation slice of the resumable-execution
-architecture in [ADR 0001](../adr/0001-resumable-execution-vm.md).
+The core bytecode VM implements the resumable-execution architecture in
+[ADR 0001](../adr/0001-resumable-execution-vm.md). It is used by the interactive
+editor runtime; the recursive interpreter remains available for compatibility
+and parity testing.
 
-## Current scope
+## Compilation and instruction set
 
-`BytecodeCompiler` lowers the current typed statement IR into a flat,
-deterministic instruction stream. Every instruction retains its source
-`blockId`. The initial instruction set covers:
+`BytecodeCompiler` lowers typed statement IR into a flat, deterministic
+instruction stream. Every instruction retains its source `blockId` and an
+ordered path of enclosing source spans. A span is a half-open bytecode range
+(`[start, endExclusive)`) for one source statement, so structured statements
+include their generated branches, loop controls, and nested bodies. The span
+metadata participates in the program signature. The instruction set covers:
 
 - Move, turn, variable assignment/change, and registered custom operations.
 - Conditional branches using explicit conditional and unconditional jumps.
 - Counted loops using explicit loop-enter/loop-next instructions.
 
-`AnyamMachine.step()` executes no more than one instruction and yields in
-`paused` state. Calling `resume()` marks the machine ready to continue;
-subsequent `step()` or `run()` calls continue from the stored program counter.
-The machine owns its variable store, loop-frame stack, trace, step count,
-status, and structured runtime diagnostic.
+The compiler resolves control-flow destinations and validates the resulting
+program before execution. Unsupported expression or comparison operators and
+malformed jump/loop structures are rejected before the machine runs.
 
-## Snapshot contract
+## Machine execution
+
+`AnyamMachine` owns the program counter, numeric variable store, loop-frame
+stack, trace, step count, status, and structured diagnostic. Its derived
+`executionFrames` view maps the next instruction back to nested source spans
+and enriches active repeat blocks with the current iteration and total.
+
+- `step()` executes at most one bytecode instruction and yields in
+  `MachineStatus.paused`.
+- `resume()` marks a paused machine ready to continue at its current program
+  counter.
+- `run()` is a synchronous convenience for non-UI hosts.
+- The default instruction limit is 5,000 and can be configured by the host.
+- A bytecode instruction is the unit of `step()`. The editor's Step Into
+  executes one instruction. Step Over uses the innermost source span at the
+  current program counter and continues until execution leaves that span.
+  This means a conditional or counted loop is stepped as one source statement,
+  including nested body instructions and repeated loop iterations.
+
+## Interactive editor host
+
+The editor's `Workspace` is the host for interactive runs. It compiles the
+workspace to typed IR, creates an `AnyamMachine`, and drives one instruction at
+a time. It yields between instructions so the UI can repaint, show the active
+source block, process stop requests, and update inspectors.
+
+The workspace records an initial checkpoint and a checkpoint after each
+instruction boundary. Each checkpoint contains:
+
+- The VM's `MachineSnapshot`.
+- Turtle position and heading.
+- The drawn line segments and spoken output.
+- The turtle state map used by built-in operations.
+
+The editor exposes Back/Forward navigation over a bounded history of at most
+250 checkpoints, plus pause, resume, Step Into, and source-span-aware Step Over.
+The execution inspector also shows the active nested source stack, repeat
+iteration progress, and the current numeric variable store. These frames are
+source-context frames, not function-call frames: the current language has no
+user-defined function calls.
+Restoring a checkpoint restores VM and captured workspace state without
+re-executing the program. Starting a new run clears the previous
+execution history. Click event handlers execute as a new VM run initialized
+with the current variable values.
+
+## Snapshot and side-effect contract
 
 `MachineSnapshot` captures the VM-owned state needed to continue at an
 instruction boundary: bytecode identity, program counter, variables, loop
 frames, status, step count, trace, and diagnostic. Restoring a snapshot against
 a different bytecode program is rejected.
 
-Snapshots do **not** undo effects already applied to a turtle or extension.
-A host must provide a matching snapshot/restore mechanism before the product
-can claim reversible execution or true reverse stepping.
+The editor checkpoint additionally restores the built-in turtle state listed
+above. This does not make arbitrary extension side effects reversible. An
+extension that writes to a file, network service, global singleton, or another
+external system is outside the workspace checkpoint unless it supplies a
+future explicit reversible-effect contract. Do not advertise those effects as
+undoable.
 
 ## Compatibility
 
-The existing recursive `Interpreter` remains available. This VM is additive;
-the Flutter runtime and generated Flutter templates are not migrated in this
-slice. The VM should only replace those paths after parity tests cover the
-supported IR and extension operation contract.
+The recursive `Interpreter` remains available as a compatibility API and
+reference implementation. The interactive workspace execution path uses the
+bytecode VM. The generated Flutter code template is a separate target/runtime
+and should not be assumed to use the editor's `AnyamMachine` unless its
+generated output explicitly includes that runtime.
 
-## Example
+## Core usage
 
 ```dart
 final bytecode = BytecodeCompiler().compile(program.body);
@@ -46,14 +98,14 @@ final machine = AnyamMachine(bytecode, turtle);
 // Execute one instruction and yield.
 machine.step();
 
-// Capture complete VM-owned state at this boundary.
+// Capture VM-owned state at this boundary.
 final checkpoint = machine.snapshot();
 
 // Continue later without replaying previous bytecode instructions.
 machine.resume();
 machine.run();
 
-// Restore VM state (host effects are not rolled back).
+// Restore VM state. Host effects require their own adapter.
 machine.restore(checkpoint);
 ```
 
@@ -62,8 +114,7 @@ machine.restore(checkpoint);
 - The initial VM supports the currently defined `Move`, `Turn`, `Assign`,
   `If`, `Repeat`, and `Custom` statement nodes.
 - Extension operations are synchronous and atomic from the VM's perspective.
-- The current `run()` helper runs synchronously to completion or failure.
-  Hosts that need frame scheduling should drive the machine with repeated
-  `step()` calls.
-- A VM instruction, not necessarily a source block, is the unit of stepping.
-  Compound control-flow blocks can therefore emit more than one instruction.
+- The core VM does not schedule itself; hosts decide how to drive `step()`.
+- The editor's 250-entry history is a bounded inspection/rewind window, not an
+  unlimited event log.
+- External extension effects are not automatically captured or reversed.

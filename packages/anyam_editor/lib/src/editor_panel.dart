@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:anyam_core/anyam_core.dart';
@@ -9,6 +10,8 @@ import 'block_view.dart';
 import 'loose_stack.dart';
 
 const _canvasSize = Size(1600, 1200);
+const _nudgeStep = 1.0;
+const _largeNudgeStep = 16.0;
 
 /// Snap a coordinate only when it is already close to the canvas grid.
 double snapCanvasCoordinate(double value) {
@@ -39,6 +42,51 @@ Matrix4 canvasFitTransform(Size viewport, {Size scene = _canvasSize}) {
     ..scale(scale);
 }
 
+/// True when a marquee rectangle overlaps any part of a rendered block.
+bool marqueeIntersectsBlockBounds(Rect selection, Rect blockBounds) =>
+    selection.overlaps(blockBounds);
+
+class CanvasSnapResult {
+  const CanvasSnapResult(this.position, {this.verticalGuide, this.horizontalGuide});
+  final Offset position;
+  final double? verticalGuide;
+  final double? horizontalGuide;
+}
+
+/// Snap a dragged anchor to nearby block edges or centers.
+CanvasSnapResult snapCanvasPosition(
+  Offset position,
+  Iterable<Rect> peers, {
+  double threshold = 8,
+}) {
+  var x = position.dx;
+  var y = position.dy;
+  double? verticalGuide;
+  double? horizontalGuide;
+  var bestX = threshold + 0.001;
+  var bestY = threshold + 0.001;
+  for (final rect in peers) {
+    for (final candidate in [rect.left, rect.center.dx, rect.right]) {
+      final distance = (position.dx - candidate).abs();
+      if (distance <= threshold && distance < bestX) {
+        bestX = distance;
+        x = candidate;
+        verticalGuide = candidate;
+      }
+    }
+    for (final candidate in [rect.top, rect.center.dy, rect.bottom]) {
+      final distance = (position.dy - candidate).abs();
+      if (distance <= threshold && distance < bestY) {
+        bestY = distance;
+        y = candidate;
+        horizontalGuide = candidate;
+      }
+    }
+  }
+  return CanvasSnapResult(Offset(max(0, x), max(0, y)),
+      verticalGuide: verticalGuide, horizontalGuide: horizontalGuide);
+}
+
 /// Free canvas: drop anywhere, or onto a gap to snap into the script.
 class EditorPanel extends ConsumerStatefulWidget {
   const EditorPanel({super.key});
@@ -50,12 +98,101 @@ class EditorPanel extends ConsumerStatefulWidget {
 class _EditorPanelState extends ConsumerState<EditorPanel> {
   final _transformation = TransformationController();
   final _viewportKey = GlobalKey();
+  final _canvasKey = GlobalKey();
+  final _blockKeys = <String, GlobalKey>{};
   final _selectedBlockIds = <String>{};
+  bool _marqueeAdditive = false;
+  bool _marqueeMode = false;
+  Offset? _marqueeStart;
+  Offset? _marqueeCurrent;
+  CanvasSnapResult? _dragSnap;
 
-  void _toggleSelection(String id) {
+  Rect? get _marqueeRect => _marqueeStart == null || _marqueeCurrent == null
+      ? null
+      : Rect.fromPoints(_marqueeStart!, _marqueeCurrent!);
+
+  void _selectAll(Workspace ws) {
     setState(() {
-      if (!_selectedBlockIds.add(id)) _selectedBlockIds.remove(id);
+      _selectedBlockIds
+        ..clear()
+        ..addAll(ws.blocks.where((b) => b.at != null).map((b) => b.id));
     });
+  }
+
+  void _finishMarquee(Workspace ws) {
+    final rect = _marqueeRect;
+    final canvasObject = _canvasKey.currentContext?.findRenderObject();
+    if (rect != null && canvasObject is RenderBox && canvasObject.hasSize) {
+      final hits = <String>{};
+      for (final block in ws.blocks.where((b) => b.at != null)) {
+        final object = _blockKeys[block.id]?.currentContext?.findRenderObject();
+        if (object is! RenderBox || !object.hasSize) continue;
+        final topLeft = canvasObject.globalToLocal(object.localToGlobal(Offset.zero));
+        final bottomRight = canvasObject.globalToLocal(
+          object.localToGlobal(Offset(object.size.width, object.size.height)),
+        );
+        if (marqueeIntersectsBlockBounds(
+          rect,
+          Rect.fromPoints(topLeft, bottomRight),
+        )) {
+          hits.add(block.id);
+        }
+      }
+      setState(() {
+        if (!_marqueeAdditive) _selectedBlockIds.clear();
+        _selectedBlockIds.addAll(hits);
+      });
+    }
+    setState(() {
+      _marqueeStart = null;
+      _marqueeCurrent = null;
+      _marqueeMode = false;
+    });
+  }
+
+  void _selectBlock(String id) {
+    final keyboard = HardwareKeyboard.instance;
+    final additive = keyboard.isShiftPressed;
+    final toggle = keyboard.isControlPressed || keyboard.isMetaPressed;
+    setState(() {
+      if (toggle) {
+        if (!_selectedBlockIds.add(id)) _selectedBlockIds.remove(id);
+      } else if (additive) {
+        _selectedBlockIds.add(id);
+      } else if (!_selectedBlockIds.contains(id)) {
+        _selectedBlockIds
+          ..clear()
+          ..add(id);
+      }
+    });
+  }
+
+  void _updateDragSnap(Workspace ws, DragTargetDetails<Block> details) {
+    final viewport = _viewportKey.currentContext?.findRenderObject();
+    final canvas = _canvasKey.currentContext?.findRenderObject();
+    if (viewport is! RenderBox || canvas is! RenderBox || !canvas.hasSize) return;
+    final viewportPoint = viewport.globalToLocal(details.offset);
+    final pointer = canvasScenePosition(_transformation, viewportPoint);
+    final peers = <Rect>[];
+    for (final block in ws.blocks.where((b) => b.at != null && b.id != details.data.id)) {
+      final object = _blockKeys[block.id]?.currentContext?.findRenderObject();
+      if (object is! RenderBox || !object.hasSize) continue;
+      final topLeft = canvas.globalToLocal(object.localToGlobal(Offset.zero));
+      final bottomRight = canvas.globalToLocal(
+        object.localToGlobal(Offset(object.size.width, object.size.height)),
+      );
+      peers.add(Rect.fromPoints(topLeft, bottomRight));
+    }
+    final next = snapCanvasPosition(pointer, peers);
+    if (_dragSnap?.position == next.position &&
+        _dragSnap?.verticalGuide == next.verticalGuide &&
+        _dragSnap?.horizontalGuide == next.horizontalGuide) return;
+    setState(() => _dragSnap = next);
+  }
+
+  void _nudgeSelection(Workspace ws, double dx, double dy) {
+    if (_selectedBlockIds.isEmpty) return;
+    ws.moveFloatingBlocks(_selectedBlockIds, dx, dy);
   }
 
   void _deleteSelection(Workspace ws) {
@@ -87,6 +224,19 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
     _transformation.value = canvasFitTransform(box.size);
   }
 
+  Block? _findBlock(List<Block> blocks, String id) {
+    for (final block in blocks) {
+      if (block.id == id) return block;
+      final nested = _findBlock(block.inputs.values.toList(), id);
+      if (nested != null) return nested;
+      for (final slot in block.slots.values) {
+        final nested = _findBlock(slot, id);
+        if (nested != null) return nested;
+      }
+    }
+    return null;
+  }
+
   void _jumpToScene(Offset scenePoint) {
     final box = _viewportKey.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return;
@@ -108,15 +258,53 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
         if (b.at == null) b
     ];
 
-    return Column(
+    final latestTrace = ws.runtimeTrace.isEmpty ? null : ws.runtimeTrace.last;
+
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.delete): () => _deleteSelection(ws),
+        const SingleActivator(LogicalKeyboardKey.backspace): () => _deleteSelection(ws),
+        const SingleActivator(LogicalKeyboardKey.escape): () => setState(() {
+          _selectedBlockIds.clear();
+          _marqueeMode = false;
+          _marqueeStart = null;
+          _marqueeCurrent = null;
+        }),
+        const SingleActivator(LogicalKeyboardKey.keyA, control: true): () => _selectAll(ws),
+        const SingleActivator(LogicalKeyboardKey.keyA, meta: true): () => _selectAll(ws),
+        const SingleActivator(LogicalKeyboardKey.keyZ, control: true): ws.undo,
+        const SingleActivator(LogicalKeyboardKey.keyZ, meta: true): ws.undo,
+        const SingleActivator(LogicalKeyboardKey.keyY, control: true): ws.redo,
+        const SingleActivator(LogicalKeyboardKey.keyY, meta: true): ws.redo,
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _nudgeSelection(ws, -_nudgeStep, 0),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () => _nudgeSelection(ws, _nudgeStep, 0),
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () => _nudgeSelection(ws, 0, -_nudgeStep),
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () => _nudgeSelection(ws, 0, _nudgeStep),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft, shift: true): () => _nudgeSelection(ws, -_largeNudgeStep, 0),
+        const SingleActivator(LogicalKeyboardKey.arrowRight, shift: true): () => _nudgeSelection(ws, _largeNudgeStep, 0),
+        const SingleActivator(LogicalKeyboardKey.arrowUp, shift: true): () => _nudgeSelection(ws, 0, -_largeNudgeStep),
+        const SingleActivator(LogicalKeyboardKey.arrowDown, shift: true): () => _nudgeSelection(ws, 0, _largeNudgeStep),
+      },
+      child: Focus(
+        autofocus: true,
+        child: Column(
       children: [
         Align(
           alignment: Alignment.centerRight,
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-            child: Row(
+            child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                IconButton(
+                  tooltip: _marqueeMode ? 'Cancel area selection' : 'Select blocks by dragging a rectangle',
+                  onPressed: () => setState(() {
+                    _marqueeMode = !_marqueeMode;
+                    _marqueeStart = null;
+                    _marqueeCurrent = null;
+                  }),
+                  icon: Icon(_marqueeMode ? Icons.close_fullscreen : Icons.select_all),
+                ),
                 if (_selectedBlockIds.isNotEmpty) ...[
                   Text('${_selectedBlockIds.length} selected'),
                   IconButton(
@@ -151,9 +339,31 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
                   icon: const Icon(Icons.add),
                 ),
               ],
-            ),
+            )),
           ),
         ),
+        if (ws.runtimeTrace.isNotEmpty || ws.runtimeDiagnostic != null)
+          _ExecutionInspector(
+            trace: ws.runtimeTrace,
+            diagnostic: ws.runtimeDiagnostic,
+            latest: latestTrace,
+            frames: ws.executionFrames,
+            variables: ws.variables,
+            selectedIndex: ws.selectedTraceIndex,
+            onSelect: ws.selectTraceEvent,
+            isRunning: ws.canControlExecution,
+            isPaused: ws.executionPaused,
+            onPause: ws.pauseExecution,
+            onResume: ws.resumeExecution,
+            onStepInto: ws.stepInto,
+            onStepOver: ws.stepOver,
+            onJumpToBlock: (id) {
+              final block = _findBlock(ws.blocks, id);
+              if (block?.at case (final x, final y)) {
+                _jumpToScene(Offset(x, y));
+              }
+            },
+          ),
         Expanded(
           child: SizedBox.expand(
             key: _viewportKey,
@@ -166,9 +376,11 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
                     minScale: 0.25,
                     maxScale: 2.5,
                     boundaryMargin: const EdgeInsets.all(240),
-                    panEnabled: true,
+                    panEnabled: !_marqueeMode,
                     scaleEnabled: true,
                     child: DragTarget<Block>(
+                      onMove: (details) => _updateDragSnap(ws, details),
+                      onLeave: (_) => setState(() => _dragSnap = null),
                       onAcceptWithDetails: (details) {
                         final viewport =
                             _viewportKey.currentContext!.findRenderObject()!
@@ -179,10 +391,11 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
                           _transformation,
                           viewportPoint,
                         );
-                        final target = Offset(
+                        final target = _dragSnap?.position ?? Offset(
                           max(0, snapCanvasCoordinate(scenePoint.dx)),
                           max(0, snapCanvasCoordinate(scenePoint.dy)),
                         );
+                        setState(() => _dragSnap = null);
                         ws.floatSelected(
                           details.data,
                           target.dx,
@@ -195,7 +408,38 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
                         child: SizedBox(
                           width: _canvasSize.width,
                           height: _canvasSize.height,
+                          key: _canvasKey,
                           child: Stack(children: [
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: CustomPaint(
+                                  painter: _SnapGuidePainter(_dragSnap),
+                                ),
+                              ),
+                            ),
+                            Positioned.fill(
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onPanStart: _marqueeMode
+                                    ? (details) => setState(() {
+                                          _marqueeAdditive = HardwareKeyboard.instance.isShiftPressed;
+                                          _marqueeStart = details.localPosition;
+                                          _marqueeCurrent = details.localPosition;
+                                        })
+                                    : null,
+                                onPanUpdate: _marqueeMode
+                                    ? (details) => setState(() =>
+                                          _marqueeCurrent = details.localPosition)
+                                    : null,
+                                onPanEnd: _marqueeMode
+                                    ? (_) => _finishMarquee(ws)
+                                    : null,
+                                child: CustomPaint(
+                                  painter: _MarqueePainter(_marqueeRect),
+                                  child: const SizedBox.expand(),
+                                ),
+                              ),
+                            ),
                             Positioned(
                               left: 16,
                               top: 16,
@@ -215,9 +459,13 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
                                   curve: Curves.easeOutCubic,
                                   left: x,
                                   top: y,
-                                  child: GestureDetector(
+                                  child: Builder(builder: (context) {
+                                    final blockKey = _blockKeys.putIfAbsent(b.id, GlobalKey.new);
+                                    return KeyedSubtree(
+                                      key: blockKey,
+                                      child: GestureDetector(
                                     behavior: HitTestBehavior.translucent,
-                                    onTap: () => _toggleSelection(b.id),
+                                    onTap: () => _selectBlock(b.id),
                                     child: Container(
                                       decoration: _selectedBlockIds.contains(b.id)
                                           ? BoxDecoration(
@@ -232,7 +480,9 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
                                           ? LooseStack(b)
                                           : BlockView(b),
                                     ),
-                                  ),
+                                      ),
+                                    );
+                                  }),
                                 ),
                           ]),
                         ),
@@ -260,8 +510,62 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
           ),
         ),
       ],
+        ),
+      ),
     );
   }
+}
+
+class _SnapGuidePainter extends CustomPainter {
+  const _SnapGuidePainter(this.snap);
+  final CanvasSnapResult? snap;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final result = snap;
+    if (result == null) return;
+    final paint = Paint()
+      ..color = const Color(0xFFE6A23C)
+      ..strokeWidth = 1.25;
+    if (result.verticalGuide case final x?) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    }
+    if (result.horizontalGuide case final y?) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SnapGuidePainter oldDelegate) =>
+      oldDelegate.snap?.position != snap?.position ||
+      oldDelegate.snap?.verticalGuide != snap?.verticalGuide ||
+      oldDelegate.snap?.horizontalGuide != snap?.horizontalGuide;
+}
+
+class _MarqueePainter extends CustomPainter {
+  const _MarqueePainter(this.rect);
+  final Rect? rect;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final selection = rect;
+    if (selection == null) return;
+    canvas.drawRect(
+      selection,
+      Paint()..color = const Color(0x334C97FF),
+    );
+    canvas.drawRect(
+      selection,
+      Paint()
+        ..color = const Color(0xFF4C97FF)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.5,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _MarqueePainter oldDelegate) =>
+      oldDelegate.rect != rect;
 }
 
 class _CanvasMinimap extends StatelessWidget {
@@ -366,4 +670,178 @@ class _CanvasMinimapPainter extends CustomPainter {
       oldDelegate.blocks != blocks ||
       oldDelegate.transformation.value != transformation.value ||
       oldDelegate.viewportSize != viewportSize;
+}
+
+
+class _ExecutionInspector extends StatelessWidget {
+  const _ExecutionInspector({
+    required this.trace,
+    required this.diagnostic,
+    required this.latest,
+    required this.frames,
+    required this.variables,
+    required this.selectedIndex,
+    required this.onSelect,
+    required this.onJumpToBlock,
+    required this.isRunning,
+    required this.isPaused,
+    required this.onPause,
+    required this.onResume,
+    required this.onStepInto,
+    required this.onStepOver,
+  });
+  final List<RuntimeTraceEvent> trace;
+  final List<MachineExecutionFrame> frames;
+  final Map<String, num> variables;
+  final RuntimeDiagnostic? diagnostic;
+  final RuntimeTraceEvent? latest;
+  final int? selectedIndex;
+  final ValueChanged<int> onSelect;
+  final ValueChanged<String> onJumpToBlock;
+  final bool isRunning;
+  final bool isPaused;
+  final VoidCallback onPause;
+  final VoidCallback onResume;
+  final VoidCallback onStepInto;
+  final VoidCallback onStepOver;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final failure = diagnostic;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      color: failure == null ? colors.surfaceContainerHighest : colors.errorContainer,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Icon(Icons.bug_report_outlined, size: 16),
+              Text('${trace.length} instruction visits'),
+              if (isRunning && !isPaused)
+                IconButton(
+                  tooltip: 'Pause execution',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onPause,
+                  icon: const Icon(Icons.pause, size: 18),
+                ),
+              if (isRunning && isPaused) ...[
+                IconButton(
+                  tooltip: 'Resume execution',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onResume,
+                  icon: const Icon(Icons.play_arrow, size: 18),
+                ),
+                IconButton(
+                  tooltip: 'Step into (one instruction)',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onStepInto,
+                  icon: const Icon(Icons.skip_next, size: 18),
+                ),
+                IconButton(
+                  tooltip: 'Step over (current source block)',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onStepOver,
+                  icon: const Icon(Icons.redo, size: 18),
+                ),
+              ],
+          if (latest != null)
+            Text('Last: #${latest.instructionIndex ?? '-'} ${latest.op?.name ?? 'instruction'} · ${latest.blockId}'),
+              if (failure != null)
+                Text(
+                  'Error at #${failure.instructionIndex ?? '-'} ${failure.op?.name ?? ''} · ${failure.blockId}: ${failure.message}',
+                  style: TextStyle(color: colors.onErrorContainer),
+                ),
+            ],
+          ),
+          if (frames.isNotEmpty || variables.isNotEmpty)
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(left: 8, bottom: 6),
+              dense: true,
+              title: Text('Execution context · ${frames.length} frames · ${variables.length} variables'),
+              children: [
+                if (frames.isNotEmpty)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Source stack', style: TextStyle(fontWeight: FontWeight.w600)),
+                        for (final frame in frames)
+                          Padding(
+                            padding: EdgeInsets.only(left: frame.depth * 12.0, top: 2),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(frame.kind == 'loop' ? Icons.repeat : Icons.account_tree_outlined, size: 14),
+                                const SizedBox(width: 5),
+                                Text(frame.blockId),
+                                if (frame.kind == 'loop')
+                                  Text(' · iteration ${frame.iteration}/${frame.totalIterations}'),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                if (variables.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Variables', style: TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                  for (final entry in (variables.entries.toList()..sort((a, b) => a.key.compareTo(b.key))))
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text('${entry.key} = ${entry.value}'),
+                    ),
+                ],
+              ],
+            ),
+          if (trace.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 34,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  for (var i = 0; i < trace.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(6),
+                        onTap: () {
+                          onSelect(i);
+                          onJumpToBlock(trace[i].blockId);
+                        },
+                        child: Container(
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(horizontal: 9),
+                          decoration: BoxDecoration(
+                            color: selectedIndex == i
+                                ? colors.secondaryContainer
+                                : colors.surface,
+                            border: Border.all(color: selectedIndex == i
+                                ? colors.secondary
+                                : colors.outlineVariant),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text('#${trace[i].instructionIndex ?? i} ${trace[i].op?.name ?? 'op'} · ${trace[i].blockId}'),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
 }

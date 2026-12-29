@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:material_ui/material_ui.dart';
@@ -33,7 +34,35 @@ class _WorkspaceCheckpoint {
 class Workspace extends ChangeNotifier implements Turtle {
   Workspace(this.registry);
   final BlockRegistry registry;
-  List<Block> blocks = [];
+  List<Block> _blocks = [];
+
+  /// The editable program. The returned view cannot be mutated in place;
+  /// callers must replace the program through the setter so execution history
+  /// is invalidated whenever the source changes.
+  List<Block> get blocks => List.unmodifiable(_blocks);
+  set blocks(List<Block> value) {
+    _blocks = List.of(value);
+    _invalidateExecutionHistory();
+  }
+
+  void _invalidateExecutionHistory() {
+    // If an edit arrives while the VM is yielding between instructions, stop
+    // the old run and prevent it from repopulating the invalidated timeline.
+    if (running) _stop = true;
+    _machine = null;
+    _program = null;
+    _history.clear();
+    _historyCursor = -1;
+    runtimeTrace.clear();
+    runtimeDiagnostic = null;
+    active = null;
+    lines.clear();
+    said.clear();
+    state.clear();
+    pos = Offset.zero;
+    heading = 0;
+    solved = false;
+  }
   final lines = <(Offset, Offset)>[];
   Offset pos = Offset.zero;
   double heading = 0;
@@ -43,6 +72,10 @@ class Workspace extends ChangeNotifier implements Turtle {
   final runtimeTrace = <RuntimeTraceEvent>[];
   String language = 'Python';
   bool running = false, _stop = false;
+  bool _executionPaused = false;
+  Completer<void>? _executionGate;
+  int? _singleStepBudget;
+  int? _stepOverEndExclusive;
   var _id = 0, revision = 0;
   final _undo = <List<Block>>[], _redo = <List<Block>>[];
   String? _lastEdit;
@@ -113,7 +146,10 @@ class Workspace extends ChangeNotifier implements Turtle {
     if (parent == null) return true;
     if (contains(block, parent)) return false;
     final target = _find(blocks, parent);
-    return target != null && registry[target.type].slots.contains(slot);
+    if (target == null) return false;
+    // A loose stack is not a registered block; it only has a body.
+    if (target.type == stackType) return slot == 'body';
+    return registry[target.type].slots.contains(slot);
   }
 
   /// Insert or move [block]. A null [parent] means the top level.
@@ -210,6 +246,25 @@ class Workspace extends ChangeNotifier implements Turtle {
       loose.place((x, y)),
     ]);
   }
+  /// Nudge selected top-level floating blocks as one undoable edit.
+  /// Positions are clamped to the non-negative canvas coordinate space.
+  void moveFloatingBlocks(Iterable<String> ids, double dx, double dy) {
+    final selected = ids.toSet();
+    if (selected.isEmpty || (dx == 0 && dy == 0)) return;
+    var changed = false;
+    final next = [
+      for (final block in blocks)
+        if (block.at case (final x, final y) when selected.contains(block.id))
+          block.place((max(0, x + dx), max(0, y + dy)))
+        else
+          block,
+    ];
+    for (var i = 0; i < blocks.length; i++) {
+      if (next[i] != blocks[i]) changed = true;
+    }
+    if (changed) _commit(next);
+  }
+
   void float(Block block, double x, double y) {
     final loose = block.type != stackType && isStatement(block)
         ? Block(_newId(), stackType, const {}, {
@@ -246,7 +301,19 @@ class Workspace extends ChangeNotifier implements Turtle {
       notifyListeners();
     }
   }
+  int hintStep = 0;
+  List<String> get hints => challengeHints[challenge?.id] ?? const [];
+  String get hintText => hintStep == 0
+      ? challenge?.hint ?? ''
+      : 'Step $hintStep of ${hints.length}: ${hints[hintStep - 1]}';
+  void nextHint() {
+    if (hintStep >= hints.length) return;
+    hintStep++;
+    notifyListeners();
+  }
+
   void choose(Challenge? next) {
+    hintStep = 0;
     challenge = next;
     solved = false;
     notifyListeners();
@@ -358,12 +425,69 @@ class Workspace extends ChangeNotifier implements Turtle {
     }
     notifyListeners();
   }
-  Future<void> save() async =>
-      (await SharedPreferences.getInstance()).setString('anyam', encode());
-  Future<void> load() async {
-    final raw = (await SharedPreferences.getInstance()).getString('anyam');
-    if (raw != null) open(raw);
+  static const _projectsKey = 'anyam.projects';
+  static const _oldKey = 'anyam'; // the earlier single save slot
+  String? projectName;
+
+  Map<String, String> _readAll(SharedPreferences prefs) {
+    final old = prefs.getString(_oldKey), raw = prefs.getString(_projectsKey);
+    return {
+      if (old != null) 'My project': old,
+      if (raw != null) ...Map<String, String>.from(jsonDecode(raw) as Map),
+    };
   }
+
+  /// Unreadable storage throws before any write, so nothing is overwritten.
+  Future<void> _changeProjects(void Function(Map<String, String>) change) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final all = _readAll(prefs);
+      change(all);
+      if (!await prefs.setString(_projectsKey, jsonEncode(all))) {
+        throw StateError('write failed');
+      }
+      await prefs.remove(_oldKey);
+      error = null;
+    } catch (_) {
+      error = 'Saved projects could not be changed.';
+    }
+    notifyListeners();
+  }
+
+  Future<List<String>> projectNames() async {
+    try {
+      return _readAll(await SharedPreferences.getInstance()).keys.toList()
+        ..sort();
+    } catch (_) {
+      error = 'Saved projects could not be read.';
+      notifyListeners();
+      return [];
+    }
+  }
+
+  Future<void> saveAs(String name) async {
+    await _changeProjects((all) => all[name] = encode());
+    if (error == null) projectName = name;
+  }
+
+  Future<void> deleteProject(String name) async {
+    await _changeProjects((all) => all.remove(name));
+    if (error == null && projectName == name) projectName = null;
+  }
+
+  Future<void> openProject(String name) async {
+    final raw = _readAll(await SharedPreferences.getInstance())[name];
+    if (raw == null) return;
+    stop();
+    open(raw);
+    if (error != null) return;
+    projectName = name;
+    _program = null; // a stage tap must not run the previous project
+    _machine = null;
+    lines.clear();
+    notifyListeners();
+  }
+
   void show(String l) {
     language = l;
     notifyListeners();
@@ -382,7 +506,72 @@ class Workspace extends ChangeNotifier implements Turtle {
   void say(String text) => said.add(text);
   @override
   void turn(num d) => heading += d;
-  void stop() => _stop = true;
+  void stop() {
+    _stop = true;
+    _executionPaused = false;
+    if (!(_executionGate?.isCompleted ?? true)) _executionGate!.complete();
+  }
+
+  bool get executionPaused => _executionPaused;
+  bool get canControlExecution => running &&
+      _machine != null &&
+      _machine!.status != MachineStatus.completed &&
+      _machine!.status != MachineStatus.failed;
+
+  /// Pause after the current instruction has reached a checkpoint.
+  void pauseExecution() {
+    if (!canControlExecution || _executionPaused) return;
+    _executionPaused = true;
+    _singleStepBudget = null;
+    _stepOverEndExclusive = null;
+    notifyListeners();
+  }
+
+  /// Continue normal timed execution.
+  void resumeExecution() {
+    if (!canControlExecution || !_executionPaused) return;
+    _executionPaused = false;
+    _singleStepBudget = null;
+    _stepOverEndExclusive = null;
+    _releaseExecutionGate();
+    notifyListeners();
+  }
+
+  /// Execute exactly one bytecode instruction, then pause again.
+  void stepInto() {
+    if (!canControlExecution || !_executionPaused) return;
+    _singleStepBudget = 1;
+    _stepOverEndExclusive = null;
+    _executionPaused = false;
+    _releaseExecutionGate();
+    notifyListeners();
+  }
+
+  /// Execute the remaining adjacent bytecode instructions for the current
+  /// source block, stopping before the next source block begins.
+  ///
+  /// This is instruction-stream stepping, not call-stack stepping: structured
+  /// blocks that compile to jumps/loops may span multiple source block IDs.
+  void stepOver() {
+    final machine = _machine;
+    if (!canControlExecution || !_executionPaused || machine == null) return;
+    final pc = machine.programCounter;
+    if (pc >= machine.program.instructions.length) {
+      resumeExecution();
+      return;
+    }
+    _singleStepBudget = null;
+    final spans = machine.program.instructions[pc].sourceSpans;
+    _stepOverEndExclusive = spans.isEmpty ? pc + 1 : spans.last.endExclusive;
+    _executionPaused = false;
+    _releaseExecutionGate();
+    notifyListeners();
+  }
+
+  void _releaseExecutionGate() {
+    final gate = _executionGate;
+    if (gate != null && !gate.isCompleted) gate.complete();
+  }
   AnyamMachine? _machine;
   Program? _program;
 
@@ -390,20 +579,39 @@ class Workspace extends ChangeNotifier implements Turtle {
   Map<String, num> get variables =>
       Map.unmodifiable(_machine?.variables ?? const <String, num>{});
 
+  /// Active nested source contexts at the current VM instruction boundary.
+  List<MachineExecutionFrame> get executionFrames =>
+      _machine?.executionFrames ?? const [];
+
+
   /// A VM checkpoint at the most recently executed instruction boundary.
   MachineSnapshot? get runtimeSnapshot => _machine?.snapshot();
 
   static const _maxHistoryEntries = 250;
   final _history = <_WorkspaceCheckpoint>[];
   int _historyCursor = -1;
+  int? _selectedTraceIndex;
+
+  /// Trace event currently represented by the restored execution checkpoint.
+  int? get selectedTraceIndex => _selectedTraceIndex;
 
   bool get canStepBack => !running && _historyCursor > 0;
   bool get canStepForward =>
       !running && _historyCursor >= 0 && _historyCursor < _history.length - 1;
+  /// Whether execution can continue from the selected historical checkpoint.
+  bool get canContinueFromHistory =>
+      !running &&
+      _machine != null &&
+      _historyCursor >= 0 &&
+      _historyCursor < _history.length - 1 &&
+      _history[_historyCursor].machine.status == MachineStatus.paused;
   int get historyPosition => _historyCursor < 0 ? 0 : _historyCursor + 1;
   int get historyLength => _history.length;
 
   void _recordCheckpoint(AnyamMachine machine) {
+    // An edit can invalidate the active VM while its async host loop is
+    // unwinding. Never allow that obsolete machine to recreate history.
+    if (!identical(_machine, machine)) return;
     if (_historyCursor < _history.length - 1) {
       _history.removeRange(_historyCursor + 1, _history.length);
     }
@@ -419,6 +627,7 @@ class Workspace extends ChangeNotifier implements Turtle {
       _history.removeAt(0);
     }
     _historyCursor = _history.length - 1;
+    _selectedTraceIndex = machine.trace.isEmpty ? null : machine.trace.length - 1;
   }
 
   void _restoreCheckpoint(int index) {
@@ -438,10 +647,8 @@ class Workspace extends ChangeNotifier implements Turtle {
     state
       ..clear()
       ..addAll(checkpoint.state);
-    runtimeTrace
-      ..clear()
-      ..addAll(checkpoint.machine.trace.map((event) =>
-          RuntimeTraceEvent(step: event.step, blockId: event.blockId)));
+    // Keep the complete visit list visible while the selected checkpoint moves
+    // backward and forward through it.
     final vmDiagnostic = checkpoint.machine.diagnostic;
     runtimeDiagnostic = vmDiagnostic == null
         ? null
@@ -450,6 +657,8 @@ class Workspace extends ChangeNotifier implements Turtle {
             message: vmDiagnostic.message,
             blockId: vmDiagnostic.blockId,
             step: vmDiagnostic.step,
+            instructionIndex: vmDiagnostic.instructionIndex,
+            op: vmDiagnostic.op,
           );
     error = runtimeDiagnostic?.message;
     active = checkpoint.machine.trace.isEmpty
@@ -461,12 +670,93 @@ class Workspace extends ChangeNotifier implements Turtle {
     solved = checkpoint.machine.status == MachineStatus.completed &&
         (challenge?.matches(drawn) ?? false);
     _historyCursor = index;
+    _selectedTraceIndex = checkpoint.machine.trace.isEmpty
+        ? null
+        : checkpoint.machine.trace.length - 1;
     notifyListeners();
+  }
+
+  /// Restore the checkpoint immediately after [traceIndex]'s instruction.
+  ///
+  /// The history is bounded, so an older trace event may no longer have a
+  /// retained checkpoint. In that case the current state is left unchanged.
+  void selectTraceEvent(int traceIndex) {
+    if (running || traceIndex < 0 || traceIndex >= runtimeTrace.length) return;
+    final checkpointIndex = _history.indexWhere(
+      (checkpoint) => checkpoint.machine.trace.length == traceIndex + 1,
+    );
+    if (checkpointIndex >= 0) _restoreCheckpoint(checkpointIndex);
   }
 
   /// Restore the previous instruction boundary, including built-in turtle state.
   void stepBack() {
     if (canStepBack) _restoreCheckpoint(_historyCursor - 1);
+  }
+
+  /// Continue VM execution from the selected checkpoint, discarding its future.
+  ///
+  /// This keeps the restored machine/program counter and variable store rather
+  /// than compiling or replaying the program. The new execution replaces the
+  /// abandoned future checkpoints with a new branch.
+  Future<void> continueFromHistory() async {
+    if (!canContinueFromHistory) return;
+    final machine = _machine!;
+    _history.removeRange(_historyCursor + 1, _history.length);
+    _stop = false;
+    error = null;
+    runtimeDiagnostic = null;
+    solved = false;
+    await _continueMachine(machine);
+  }
+
+  Future<void> _continueMachine(AnyamMachine machine) async {
+    running = true;
+    notifyListeners();
+    var done = false;
+    try {
+      while (!_stop &&
+          machine.status != MachineStatus.completed &&
+          machine.status != MachineStatus.failed) {
+        final traceLength = machine.trace.length;
+        final status = machine.step();
+        if (machine.trace.length > traceLength) {
+          final event = machine.trace.last;
+          active = event.blockId;
+          runtimeTrace.add(RuntimeTraceEvent(
+            step: event.step,
+            blockId: event.blockId,
+          ));
+          notifyListeners();
+        }
+        _recordCheckpoint(machine);
+        if (status == MachineStatus.paused) machine.resume();
+        if (status == MachineStatus.completed) done = true;
+        if (status == MachineStatus.failed) break;
+        if (!_stop) {
+          await Future.delayed(const Duration(milliseconds: 120));
+        }
+      }
+      final vmDiagnostic = machine.diagnostic;
+      if (vmDiagnostic != null) {
+        runtimeDiagnostic = RuntimeDiagnostic(
+          code: vmDiagnostic.code,
+          message: vmDiagnostic.message,
+          blockId: vmDiagnostic.blockId,
+          step: vmDiagnostic.step,
+        );
+        error = vmDiagnostic.message;
+      }
+      final drawn = [
+        for (final (a, b) in lines) ((a.dx, a.dy), (b.dx, b.dy))
+      ];
+      solved = done && (challenge?.matches(drawn) ?? false);
+      if (solved && completed.add(challenge!.id)) _saveProgress();
+    } catch (e) {
+      error = 'Execution failed: $e';
+    }
+    running = false;
+    active = null;
+    notifyListeners();
   }
 
   /// Restore the next recorded instruction boundary without re-executing it.
@@ -486,6 +776,9 @@ class Workspace extends ChangeNotifier implements Turtle {
     pos = Offset.zero;
     heading = 0;
     _stop = false;
+    _executionPaused = false;
+    _singleStepBudget = null;
+    _stepOverEndExclusive = null;
     _program = null;
     try {
       _program = registry.compile(blocks);
@@ -509,6 +802,9 @@ class Workspace extends ChangeNotifier implements Turtle {
     runtimeDiagnostic = null;
     error = null;
     _stop = false;
+    _executionPaused = false;
+    _singleStepBudget = null;
+    _stepOverEndExclusive = null;
     await _execute(body, initialVariables: machine.variables);
   }
   Future<void> _execute(
@@ -536,6 +832,19 @@ class Workspace extends ChangeNotifier implements Turtle {
       while (!_stop &&
           machine.status != MachineStatus.completed &&
           machine.status != MachineStatus.failed) {
+        if (_executionPaused) {
+          _executionGate ??= Completer<void>();
+          await _executionGate!.future;
+          _executionGate = null;
+          if (_stop) break;
+        }
+        final nextPc = machine.programCounter;
+        if (_stepOverEndExclusive != null && nextPc >= _stepOverEndExclusive!) {
+          _executionPaused = true;
+          _stepOverEndExclusive = null;
+          notifyListeners();
+          continue;
+        }
         final traceLength = machine.trace.length;
         final status = machine.step();
         if (machine.trace.length > traceLength) {
@@ -544,12 +853,22 @@ class Workspace extends ChangeNotifier implements Turtle {
           runtimeTrace.add(RuntimeTraceEvent(
             step: event.step,
             blockId: event.blockId,
+            instructionIndex: event.pc,
+            op: event.op,
           ));
           notifyListeners();
         }
 
         _recordCheckpoint(machine);
         if (status == MachineStatus.paused) machine.resume();
+        if (_singleStepBudget != null && machine.trace.length > traceLength) {
+          _singleStepBudget = _singleStepBudget! - 1;
+          if (_singleStepBudget == 0) {
+            _singleStepBudget = null;
+            _executionPaused = true;
+            notifyListeners();
+          }
+        }
         if (status == MachineStatus.completed) done = true;
         if (status == MachineStatus.failed) break;
         if (!_stop) {
@@ -564,6 +883,8 @@ class Workspace extends ChangeNotifier implements Turtle {
           message: diagnostic.message,
           blockId: diagnostic.blockId,
           step: diagnostic.step,
+          instructionIndex: diagnostic.instructionIndex,
+          op: diagnostic.op,
         );
         error = diagnostic.message;
       }
@@ -576,6 +897,10 @@ class Workspace extends ChangeNotifier implements Turtle {
       error = 'Execution failed: $e';
     }
     running = false;
+    _executionPaused = false;
+    _singleStepBudget = null;
+    _stepOverEndExclusive = null;
+    _executionGate = null;
     active = null;
     notifyListeners();
   }

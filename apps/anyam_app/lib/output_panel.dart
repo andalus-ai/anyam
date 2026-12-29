@@ -35,7 +35,7 @@ class OutputPanel extends ConsumerWidget {
       if (ws.historyLength > 0)
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-          child: Row(
+          child: SingleChildScrollView(scrollDirection: Axis.horizontal, child: Row(
             children: [
               TextButton(
                 onPressed: ws.canStepBack ? ws.stepBack : null,
@@ -45,10 +45,16 @@ class OutputPanel extends ConsumerWidget {
                 onPressed: ws.canStepForward ? ws.stepForward : null,
                 child: const Text('Forward'),
               ),
+              TextButton(
+                onPressed: ws.canContinueFromHistory
+                    ? ws.continueFromHistory
+                    : null,
+                child: const Text('Continue'),
+              ),
               const SizedBox(width: 8),
               Text('Step ${ws.historyPosition} / ${ws.historyLength}'),
             ],
-          ),
+          )),
         ),
       if (ws.variables.isNotEmpty)
         Padding(
@@ -60,6 +66,7 @@ class OutputPanel extends ConsumerWidget {
         ),
       DropdownButton<Challenge?>(
         value: ws.challenge,
+        isExpanded: true, // long labels must not widen narrow panels
         items: [
           const DropdownMenuItem(value: null, child: Text('Free drawing')),
           for (final c in challenges)
@@ -68,10 +75,19 @@ class OutputPanel extends ConsumerWidget {
         ],
         onChanged: ws.choose,
       ),
-      Text('${challenges.where((c) => ws.completed.contains(c.id)).length}'
-          ' of ${challenges.length} solved'),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Flexible(
+            child: Text(
+                '${challenges.where((c) => ws.completed.contains(c.id)).length}'
+                ' of ${challenges.length} solved')),
+        if (ws.challenge != null)
+          TextButton(
+            onPressed: ws.hintStep < ws.hints.length ? ws.nextHint : null,
+            child: const Text('Hint'),
+          ),
+      ]),
       if (ws.challenge != null)
-        Text(ws.solved ? 'Solved!' : ws.challenge!.hint),
+        Text(ws.solved ? 'Solved!' : ws.hintText),
       SegmentedButton<String>(
         segments: [
           for (final l in [...targets.keys, 'IR'])

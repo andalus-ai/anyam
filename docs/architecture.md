@@ -14,8 +14,8 @@ This keeps the editor replaceable, makes extensions composable, and allows execu
 
 | Area | Current responsibility |
 | --- | --- |
-| `packages/anyam_core` | Block definitions/registry, language-facing models, lowering, IR, and interpreter |
-| `packages/anyam_editor` | Workspace editing and editor state |
+| `packages/anyam_core` | Block definitions/registry, language-facing models, lowering, typed IR, recursive interpreter, bytecode compiler, and VM |
+| `packages/anyam_editor` | Workspace editing, VM host adapter, execution scheduling, and reversible built-in workspace history |
 | `packages/anyam_design_system` | Block presentation and shape painting |
 | `packages/anyam_codegen` | IR-to-target code generation |
 | `packages/anyam_lessons` | Lesson/challenge content |
@@ -28,11 +28,13 @@ The table describes current package placement, not a requirement that all future
 
 1. The app constructs a block registry by registering the built-in extensions.
 2. The workspace stores and edits block instances, including their connections and field values.
-3. The registry/compiler lowers eligible top-level blocks into the typed IR.
-4. The interpreter evaluates the IR, using registered operations for extension-defined behavior.
-5. The code generator maps the IR to a selected target (currently Python, JavaScript, and Dart are represented in codegen).
+3. The registry compiler lowers eligible blocks into typed IR.
+4. For interactive workspace execution, `BytecodeCompiler` lowers the IR into deterministic bytecode and `AnyamMachine` executes it.
+5. The editor drives one VM instruction at a time, publishes source-block activity, and records bounded checkpoints for the VM and built-in workspace state.
+6. The recursive `Interpreter` remains available as a compatibility API and a parity reference.
+7. The code generator maps typed IR to a selected target (currently Python, JavaScript, and Dart are represented in codegen).
 
-The current implementation is intentionally lightweight. Validation, stable source mapping, schema migration, and connector compatibility need stronger explicit contracts.
+The VM is platform-neutral. The editor owns scheduling and presentation; core does not depend on Flutter timers, widgets, or UI callbacks.
 
 ## 4. Architectural layers
 
@@ -44,35 +46,41 @@ A block definition describes a language construct: its stable type, user-facing 
 
 The workspace owns user editing state: block placement, connection editing, undo/redo, persistence, and run/challenge interactions. It should manipulate language-defined blocks without owning their semantics.
 
+For interactive execution, the workspace is also the VM host. It implements the turtle capability, schedules instruction stepping on the UI isolate, exposes variable/trace state to inspectors, and captures execution checkpoints. Its history currently retains at most 250 checkpoints.
+
 ### Visual system
 
-The design system maps shape definitions to painting and layout. The current shape lookup is a global map. The target design is an explicit shape registry with geometry and named connection anchors so painting, hit-testing, snapping, and input placement share one source of truth.
+The design system maps shape definitions to painting and layout. Shape geometry, hit-testing, snapping, and input placement should share one source of truth through explicit geometry and named connection anchors.
 
 ### Connector engine
 
-**Proposed.** A dedicated connector engine should decide whether two connection endpoints are compatible and where they snap. It should model connector kind, direction, and compatibility independently from pixels and painter paths. The UI may provide affordances, but the language model must reject invalid connections too.
+Connector compatibility is modeled independently from pixels and painter paths. The core language model rejects invalid connections; editor affordances communicate the same compatibility rules during interaction.
 
 ### Compiler and IR
 
-The compiler lowers editable blocks into a typed IR. The IR is the stable boundary between the visual editor and execution backends. It should not contain Flutter types or depend on widget state.
+The compiler lowers editable blocks into a typed IR. The IR is the stable boundary between the visual editor and execution backends. It must not contain Flutter types or depend on widget state.
 
 ### Validation
 
-**Proposed.** Validate structure and types before execution or code generation. Validation should report stable diagnostic codes, human-readable messages, and source block identifiers where available. A runtime step limit remains a useful last-resort guard, not a substitute for static validation.
+Validation should report stable diagnostic codes, human-readable messages, and source block identifiers where available. Runtime instruction limits remain a last-resort guard, not a substitute for static validation.
 
 ### Runtime and generators
 
-The interpreter and source generators consume the same validated IR. Runtime-only operations and target-specific templates should be registered at their respective boundaries. A target that cannot represent a construct should report an explicit unsupported-feature diagnostic rather than silently generating incorrect code.
+The recursive interpreter and source generators consume typed IR. The interactive editor path compiles that IR to bytecode and executes it with the explicit VM. Runtime-only operations and target-specific templates are registered at their respective boundaries. A target that cannot represent a construct must report an explicit unsupported-feature diagnostic rather than silently generating incorrect code.
 
 ### Resumable execution VM
 
-**Accepted design; implementation is staged.** The recursive interpreter remains the compatibility path while `anyam_core` gains a language-neutral bytecode compiler and explicit VM. The VM owns its program counter, variables, loop frames, status, and source trace. It yields at instruction boundaries, so pause/resume and single-step do not depend on suspended Dart recursion.
+The core VM owns its program counter, variables, loop frames, status, instruction count, source trace, and structured diagnostic. `step()` executes at most one bytecode instruction; hosts decide when to call it again. `resume()` continues from the stored program counter rather than replaying prior instructions.
 
-A VM snapshot is not automatically a reversible world snapshot: restoring turtle drawings or extension side effects also requires a host-provided snapshot/restore contract. See [ADR 0001](adr/0001-resumable-execution-vm.md).
+A `MachineSnapshot` restores VM-owned state. The editor additionally captures its built-in turtle position, heading, drawing lines, spoken output, and turtle state map in a workspace checkpoint. Back/Forward navigation restores both layers without re-executing instructions.
+
+Execution checkpoints are tied to the exact compiled program. Replacing or editing the block program (including undo/redo) invalidates the active VM and its history, preventing a program counter from being restored against different bytecode. Continuing a modified program from a compatible source location is a separate future capability; the editor does not currently attempt unsafe automatic remapping.
+
+This is reversible for the state explicitly captured by the workspace adapter. Arbitrary extension operations may still perform external side effects that are not represented in that checkpoint; those effects must not be described as reversible. See [ADR 0001](adr/0001-resumable-execution-vm.md).
 
 ## 5. Target architecture
 
-The following is a logical view, not a claim that each box already exists as a package or class.
+The following is a logical view, not a claim that each box exists as a separate package or class.
 
 ```text
              Built-in language       Extensions
@@ -81,23 +89,27 @@ The following is a logical view, not a claim that each box already exists as a p
                               |
                        Block Registry
                               |
-          +-------------------+-------------------+
-          |                                       |
-    Workspace Model                         Shape Registry
-          |                                       |
-    Connector Engine <-------------------- Geometry/Anchors
-          |
-    Language Compiler
-          |
-      Typed IR
-          |
-    IR Validation
-          |
-      +---+----------------------+
-      |                          |
-  Interpreter               Generator Registry
-      |                          |
-  Runtime Ops             Dart / Python / JS / ...
+                       Workspace Model
+                              |
+                       Language Compiler
+                              |
+                           Typed IR
+                              |
+                  +-----------+-----------+
+                  |                       |
+             BytecodeCompiler         Generator Registry
+                  |                       |
+             BytecodeProgram        Dart / Python / JS / ...
+                  |
+              AnyamMachine
+                  |
+          Workspace host adapter
+          (turtle + checkpoints)
+                  |
+        Editor scheduling / inspectors
+
+       Recursive Interpreter remains a core
+              compatibility API.
 ```
 
 ## 6. Dependency rules
@@ -106,7 +118,8 @@ The following is a logical view, not a claim that each box already exists as a p
 - Editor and app packages may depend on core and design-system packages.
 - Design-system code may render language-defined shapes but must not define execution semantics.
 - Extensions depend on the public core extension API; core must not import concrete extension packages.
-- Code generators depend on the IR and target abstractions, not on editor widgets.\n- The VM and bytecode must remain platform-neutral; scheduling and rendering belong to the host.
+- Code generators depend on the IR and target abstractions, not on editor widgets.
+- The VM and bytecode remain platform-neutral; scheduling and rendering belong to the host.
 - Shared serialized formats must be versioned and tested independently of UI implementation.
 
 ## 7. Key contracts to stabilize
@@ -119,6 +132,7 @@ The following is a logical view, not a claim that each box already exists as a p
 6. **IR:** nodes have stable serialization and source mapping.
 7. **Extensions:** extension IDs and versions are stable; registration collisions and missing dependencies fail clearly.
 8. **Targets:** generators declare supported language features and fail clearly on unsupported constructs.
+9. **Execution history:** every checkpoint identifies its bytecode program and captures all host state it claims can be restored.
 
 ## 8. Implementation strategy
 

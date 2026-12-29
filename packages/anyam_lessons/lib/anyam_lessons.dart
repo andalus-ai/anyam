@@ -118,3 +118,15 @@ const challenges = [
     ((-40, 50), (-40, -40)),
   ], id: 'spiral', level: Level.hard),
 ];
+
+/// Steps revealed one at a time, keyed by challenge id.
+const challengeHints = <String, List<String>>{
+  'square': ['Add a repeat block and set it to 4.', 'Put move 100 inside it.', 'Below move, add turn 90.'],
+  'triangle': ['Repeat 3 times.', 'Move 120 inside the repeat.', 'Turn 120 after each move.'],
+  'two-dashes': ['Move 40.', 'Pen up, then move 40.', 'Pen down, then move 40 again.'],
+  'rectangle': ['Repeat 2 times.', 'Move 120 and turn 90.', 'Then move 60 and turn 90.'],
+  'hexagon': ['Repeat 6 times.', 'Move 60 inside the repeat.', 'Six turns make 360, so turn 60.'],
+  'dashed-line': ['Repeat 4 times.', 'Move 20 with the pen down.', 'Pen up, move 20, pen down.'],
+  'stairs': ['Repeat 4 times.', 'Move 30, turn 90, move 30.', 'Finish each step with turn -90.'],
+  'spiral': ['Set size to 20, then repeat 8 times.', 'Move size and turn 90.', 'Change size by 10 inside the repeat.'],
+};

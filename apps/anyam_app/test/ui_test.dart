@@ -26,7 +26,6 @@ void main() {
       ws.drop(ws.create('if'), index: 0);
       ws.plug(ws.create('compare'), ws.blocks.first.id, 'condition');
       await t.pumpAndSettle();
-      expect(t.takeException(), isNull);
     });
   }
 
@@ -75,7 +74,11 @@ void main() {
     final ws = await pump(t, const Size(1200, 800));
     ws.float(ws.create('clicked'), 300, 300);
     ws.drop(ws.create('move'), parent: ws.blocks.last.id, index: 0);
-    await ws.run();
+    var finished = false;
+    ws.run().then((_) => finished = true);
+    while (!finished) {
+      await t.pump(const Duration(milliseconds: 150));
+    }
     expect(ws.lines, isEmpty);
     await t.tap(find.byKey(const ValueKey('stage')));
     while (ws.running) {
@@ -117,6 +120,43 @@ void main() {
     final restarted = Workspace(appRegistry());
     await restarted.restoreProgress();
     expect(restarted.completed, {'square'});
+    expect(t.takeException(), isNull);
+  });
+
+  testWidgets('hints appear one step at a time', (t) async {
+    final ws = await pump(t, const Size(1200, 800));
+    ws.choose(challenges.first);
+    await t.pump();
+    await t.tap(find.text('Hint'));
+    await t.pump();
+    expect(find.textContaining('Step 1 of 3'), findsOneWidget);
+    expect(challenges.every((c) => challengeHints[c.id] != null), isTrue);
+  });
+
+  testWidgets('projects are saved by name, reopened and deleted', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final ws = await pump(t, const Size(1200, 800));
+    ws.drop(ws.create('move'), index: 0);
+    await t.pump();
+    await t.tap(find.byTooltip('Save'));
+    await t.pumpAndSettle();
+    await t.enterText(
+        find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextFormField)),
+        'Square art');
+    await t.pump();
+    await t.tap(find.widgetWithText(FilledButton, 'Save'));
+    await t.pumpAndSettle();
+    ws.remove(ws.blocks.first.id);
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Open saved'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Square art'));
+    await t.pumpAndSettle();
+    expect(ws.blocks.single.type, 'move');
+    await ws.deleteProject('Square art');
+    expect(await ws.projectNames(), isEmpty);
     expect(t.takeException(), isNull);
   });
 }

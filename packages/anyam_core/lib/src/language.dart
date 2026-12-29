@@ -1,3 +1,5 @@
+import 'dart:collection';
+
 import 'ir.dart';
 
 /// Block registry, workspace model and compiler (workspace -> IR).
@@ -197,12 +199,103 @@ class BlockDef {
       : (key == 'condition' ? 'boolean' : 'reporter');
 }
 
+/// Implement this to add blocks without touching the editor.
+///
+/// IDs are stable reverse-domain identifiers and identify an extension package.
+abstract interface class AnyamExtension {
+  String get id;
+  void register(BlockRegistry registry);
+}
+
+/// Mutable operation map that preserves the legacy map-based extension API
+/// while rejecting blank names and accidental replacement.
+class _UniqueOperationMap extends MapBase<String, Op> {
+  final Map<String, Op> _values = {};
+
+  @override
+  Op? operator [](Object? key) => _values[key];
+
+  @override
+  void operator []=(String key, Op value) {
+    if (key.trim().isEmpty) {
+      throw ArgumentError.value(key, 'key', 'Operation name cannot be blank.');
+    }
+    if (_values.containsKey(key)) {
+      throw StateError('Duplicate operation "$key".');
+    }
+    _values[key] = value;
+  }
+
+  @override
+  void clear() => _values.clear();
+
+  @override
+  Iterable<String> get keys => _values.keys;
+
+  @override
+  Op? remove(Object? key) => _values.remove(key);
+}
+
 class BlockRegistry {
   final _defs = <String, BlockDef>{};
-  final ops = <String, Op>{};
-  void register(BlockDef d) {
-    if (_defs.containsKey(d.type)) throw StateError('Duplicate ${d.type}');
-    _defs[d.type] = d;
+  final Map<String, Op> ops = _UniqueOperationMap();
+  final _extensionIds = <String>{};
+
+  /// IDs of successfully committed extensions, in registration order.
+  List<String> get extensionIds => List.unmodifiable(_extensionIds);
+
+  void register(BlockDef definition) {
+    if (definition.type.trim().isEmpty) {
+      throw ArgumentError.value(
+          definition.type, 'type', 'Block type cannot be blank.');
+    }
+    if (_defs.containsKey(definition.type)) {
+      throw StateError('Duplicate block type "${definition.type}".');
+    }
+    _defs[definition.type] = definition;
+  }
+
+  /// Registers an extension atomically after validating all contributions.
+  ///
+  /// Block types and operation names occupy separate namespaces, so an
+  /// extension may intentionally contribute a block and operation with the
+  /// same name (the common custom-IR pattern).
+  void registerExtension(AnyamExtension extension) {
+    final id = extension.id.trim();
+    if (!RegExp(r'^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+$').hasMatch(id)) {
+      throw ArgumentError.value(
+          extension.id, 'extension.id', 'Use a stable reverse-domain ID.');
+    }
+    if (_extensionIds.contains(id)) {
+      throw StateError('Duplicate extension ID "$id".');
+    }
+
+    // Let the extension build in isolation. A throw here cannot mutate this
+    // registry, and duplicate contributions are caught by the staging maps.
+    final staging = BlockRegistry();
+    extension.register(staging);
+
+    final duplicateBlocks =
+        staging._defs.keys.where(_defs.containsKey).toList();
+    if (duplicateBlocks.isNotEmpty) {
+      throw StateError(
+          'Extension "$id" duplicates block types: ${duplicateBlocks.join(', ')}.');
+    }
+    final duplicateOperations =
+        staging.ops.keys.where(ops.containsKey).toList();
+    if (duplicateOperations.isNotEmpty) {
+      throw StateError(
+          'Extension "$id" duplicates operations: ${duplicateOperations.join(', ')}.');
+    }
+
+    _defs.addAll(staging._defs);
+    ops.addAll(staging.ops);
+    _extensionIds.add(id);
+  }
+
+  /// Explicit operation registration for extensions that prefer a method.
+  void registerOperation(String name, Op operation) {
+    ops[name] = operation;
   }
 
   BlockDef operator [](String type) =>

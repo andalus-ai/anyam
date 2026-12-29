@@ -14,8 +14,9 @@ class HomePage extends ConsumerWidget {
       appBar: AppBar(title: const Text('Anyam'), actions: [
         action(Icons.undo, 'Undo', ws.undo),
         action(Icons.redo, 'Redo', ws.redo),
-        action(Icons.save, 'Save', ws.save),
-        action(Icons.folder_open, 'Open saved', ws.load),
+        action(Icons.save, 'Save', () => showSaveProject(context, ws)),
+        action(
+            Icons.folder_open, 'Open saved', () => showOpenProject(context, ws)),
         FilledButton(
             onPressed: ws.running ? ws.stop : ws.run,
             child: Text(ws.running ? 'Stop' : 'Start')),

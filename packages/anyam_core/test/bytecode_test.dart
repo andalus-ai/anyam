@@ -49,6 +49,29 @@ void main() {
     });
 
 
+    test('records nested source spans across structured bytecode', () {
+      final program = BytecodeCompiler().compile([
+        Repeat('outer-repeat', NumLit(2), [
+          If('inner-if', Compare(NumLit(1), '<', NumLit(2)), [
+            Move('nested-move', NumLit(3)),
+          ], []),
+        ]),
+        Turn('after-repeat', NumLit(90)),
+      ]);
+
+      final loopEnter = program.instructions.first;
+      expect(loopEnter.sourceSpans.map((span) => span.blockId), ['outer-repeat']);
+      expect(loopEnter.sourceSpans.single.start, 0);
+      expect(loopEnter.sourceSpans.single.endExclusive, 4);
+
+      final nestedMove = program.instructions[2];
+      expect(nestedMove.sourceSpans.map((span) => span.blockId),
+          ['outer-repeat', 'inner-if', 'nested-move']);
+      expect(nestedMove.sourceSpans.last.start, 2);
+      expect(nestedMove.sourceSpans.last.endExclusive, 3);
+      expect(program.instructions.last.sourceSpans.single.blockId, 'after-repeat');
+    });
+
     test('rejects out-of-range jump targets', () {
       expect(
         () => BytecodeProgram([
@@ -144,6 +167,52 @@ void main() {
     });
   });
 
+
+  group('VM execution context', () {
+    test('exposes nested source frames, loop progress, and live variables', () {
+      final program = BytecodeCompiler().compile([
+        Repeat('outer-loop', NumLit(2), [
+          Assign('counter', 'count', NumLit(1), add: true),
+          If(
+            'nested-if',
+            Compare(VarRef('count'), '<', NumLit(3)),
+            [Move('nested-move', NumLit(4))],
+            [],
+          ),
+        ]),
+      ]);
+      final machine = AnyamMachine(program, RecordingTurtle());
+
+      machine.step(); // enter repeat; next PC is the assignment
+      expect(machine.executionFrames.map((frame) => frame.blockId), [
+        'outer-loop',
+        'counter',
+      ]);
+      expect(machine.executionFrames.first.kind, 'loop');
+      expect(machine.executionFrames.first.iteration, 1);
+      expect(machine.executionFrames.first.totalIterations, 2);
+
+      machine.step(); // assign count
+      expect(machine.variables['count'], 1);
+      expect(machine.executionFrames.map((frame) => frame.blockId), [
+        'outer-loop',
+        'nested-if',
+      ]);
+
+      machine.step(); // evaluate if; next PC is nested move
+      expect(machine.executionFrames.map((frame) => frame.blockId), [
+        'outer-loop',
+        'nested-if',
+        'nested-move',
+      ]);
+
+      machine.step(); // nested move
+      machine.step(); // loopNext; advance to iteration two
+      expect(machine.executionFrames.first.blockId, 'outer-loop');
+      expect(machine.executionFrames.first.iteration, 2);
+      expect(machine.executionFrames.last.blockId, 'counter');
+    });
+  });
 
   group('BytecodeProgram immutability', () {
     test('freezes instruction arguments when creating a program', () {
@@ -245,6 +314,7 @@ void main() {
 
     test('executes if/else and reports missing custom operations', () {
       final turtle = RecordingTurtle();
+      final observedTrace = <MachineTraceEvent>[];
       final machine = AnyamMachine(
         BytecodeCompiler().compile([
           If(
@@ -256,13 +326,20 @@ void main() {
           Custom('custom', 'missing.operation', const {}),
         ]),
         turtle,
+        onTrace: observedTrace.add,
       );
 
       expect(machine.run(), MachineStatus.failed);
       expect(turtle.moves, [2]);
       expect(turtle.turns, isEmpty);
-      expect(machine.diagnostic?.code, 'runtime_error');
+      expect(machine.diagnostic?.code, 'unknown_runtime_operation');
       expect(machine.diagnostic?.blockId, 'custom');
+      // 0 branch, 1 then, 2 jump over else, 3 else, 4 custom
+      expect(machine.diagnostic?.instructionIndex, 4);
+      expect(machine.diagnostic?.op, BytecodeOp.custom);
+      expect(observedTrace, hasLength(4));
+      expect(observedTrace.map((event) => event.blockId), ['if', 'then', 'if', 'custom']);
+      expect(observedTrace.map((event) => event.pc), [0, 1, 2, 4]);
     });
 
     test('rejects a snapshot from a different bytecode program', () {
