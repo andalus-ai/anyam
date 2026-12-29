@@ -184,11 +184,13 @@ void main() {
       final machine = AnyamMachine(program, RecordingTurtle());
 
       machine.step(); // enter repeat; next PC is the assignment
-      expect(machine.executionFrames, hasLength(1));
-      expect(machine.executionFrames.single.blockId, 'outer-loop');
-      expect(machine.executionFrames.single.kind, 'loop');
-      expect(machine.executionFrames.single.iteration, 1);
-      expect(machine.executionFrames.single.totalIterations, 2);
+      expect(machine.executionFrames.map((frame) => frame.blockId), [
+        'outer-loop',
+        'counter',
+      ]);
+      expect(machine.executionFrames.first.kind, 'loop');
+      expect(machine.executionFrames.first.iteration, 1);
+      expect(machine.executionFrames.first.totalIterations, 2);
 
       machine.step(); // assign count
       expect(machine.variables['count'], 1);
@@ -206,8 +208,9 @@ void main() {
 
       machine.step(); // nested move
       machine.step(); // loopNext; advance to iteration two
-      expect(machine.executionFrames.single.blockId, 'outer-loop');
-      expect(machine.executionFrames.single.iteration, 2);
+      expect(machine.executionFrames.first.blockId, 'outer-loop');
+      expect(machine.executionFrames.first.iteration, 2);
+      expect(machine.executionFrames.last.blockId, 'counter');
     });
   });
 
