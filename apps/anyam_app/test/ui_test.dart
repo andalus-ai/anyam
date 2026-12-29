@@ -132,4 +132,31 @@ void main() {
     expect(find.textContaining('Step 1 of 3'), findsOneWidget);
     expect(challenges.every((c) => challengeHints[c.id] != null), isTrue);
   });
+
+  testWidgets('projects are saved by name, reopened and deleted', (t) async {
+    SharedPreferences.setMockInitialValues({});
+    final ws = await pump(t, const Size(1200, 800));
+    ws.drop(ws.create('move'), index: 0);
+    await t.pump();
+    await t.tap(find.byTooltip('Save'));
+    await t.pumpAndSettle();
+    await t.enterText(
+        find.descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(TextFormField)),
+        'Square art');
+    await t.pump();
+    await t.tap(find.widgetWithText(FilledButton, 'Save'));
+    await t.pumpAndSettle();
+    ws.remove(ws.blocks.first.id);
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Open saved'));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Square art'));
+    await t.pumpAndSettle();
+    expect(ws.blocks.single.type, 'move');
+    await ws.deleteProject('Square art');
+    expect(await ws.projectNames(), isEmpty);
+    expect(t.takeException(), isNull);
+  });
 }

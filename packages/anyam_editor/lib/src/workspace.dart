@@ -373,12 +373,69 @@ class Workspace extends ChangeNotifier implements Turtle {
     }
     notifyListeners();
   }
-  Future<void> save() async =>
-      (await SharedPreferences.getInstance()).setString('anyam', encode());
-  Future<void> load() async {
-    final raw = (await SharedPreferences.getInstance()).getString('anyam');
-    if (raw != null) open(raw);
+  static const _projectsKey = 'anyam.projects';
+  static const _oldKey = 'anyam'; // the earlier single save slot
+  String? projectName;
+
+  Map<String, String> _readAll(SharedPreferences prefs) {
+    final old = prefs.getString(_oldKey), raw = prefs.getString(_projectsKey);
+    return {
+      if (old != null) 'My project': old,
+      if (raw != null) ...Map<String, String>.from(jsonDecode(raw) as Map),
+    };
   }
+
+  /// Unreadable storage throws before any write, so nothing is overwritten.
+  Future<void> _changeProjects(void Function(Map<String, String>) change) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final all = _readAll(prefs);
+      change(all);
+      if (!await prefs.setString(_projectsKey, jsonEncode(all))) {
+        throw StateError('write failed');
+      }
+      await prefs.remove(_oldKey);
+      error = null;
+    } catch (_) {
+      error = 'Saved projects could not be changed.';
+    }
+    notifyListeners();
+  }
+
+  Future<List<String>> projectNames() async {
+    try {
+      return _readAll(await SharedPreferences.getInstance()).keys.toList()
+        ..sort();
+    } catch (_) {
+      error = 'Saved projects could not be read.';
+      notifyListeners();
+      return [];
+    }
+  }
+
+  Future<void> saveAs(String name) async {
+    await _changeProjects((all) => all[name] = encode());
+    if (error == null) projectName = name;
+  }
+
+  Future<void> deleteProject(String name) async {
+    await _changeProjects((all) => all.remove(name));
+    if (error == null && projectName == name) projectName = null;
+  }
+
+  Future<void> openProject(String name) async {
+    final raw = _readAll(await SharedPreferences.getInstance())[name];
+    if (raw == null) return;
+    stop();
+    open(raw);
+    if (error != null) return;
+    projectName = name;
+    _program = null; // a stage tap must not run the previous project
+    _machine = null;
+    lines.clear();
+    notifyListeners();
+  }
+
   void show(String l) {
     language = l;
     notifyListeners();
