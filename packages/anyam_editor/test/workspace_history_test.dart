@@ -70,6 +70,18 @@ void main() {
     expect(workspace.canStepBack, isTrue);
     expect(workspace.canStepForward, isFalse);
 
+    workspace.selectTraceEvent(1); // restore the checkpoint after move
+    expect(workspace.selectedTraceIndex, 1);
+    expect(workspace.pos.dx, closeTo(12, 0.000001));
+    expect(workspace.heading, 0);
+    expect(workspace.runtimeTrace, hasLength(2));
+    expect(workspace.runtimeTrace.last.blockId, 'move-east');
+    expect(workspace.canStepForward, isTrue);
+
+    workspace.selectTraceEvent(2); // restore the checkpoint after turn
+    expect(workspace.selectedTraceIndex, 2);
+    expect(workspace.heading, 90);
+
     workspace.stepBack(); // undo turn
     expect(workspace.heading, 0);
     expect(workspace.pos.dx, closeTo(12, 0.000001));
