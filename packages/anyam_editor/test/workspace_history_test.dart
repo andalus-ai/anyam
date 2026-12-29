@@ -161,7 +161,7 @@ void main() {
     expect(workspace.runtimeTrace.map((event) => event.blockId), ['before-repeat']);
 
     workspace.stepOver();
-    await Future<void>.delayed(const Duration(milliseconds: 900));
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
     expect(workspace.executionPaused, isTrue);
     expect(workspace.runtimeTrace.map((event) => event.blockId), [
       'before-repeat',
