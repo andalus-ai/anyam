@@ -245,6 +245,8 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
         if (b.at == null) b
     ];
 
+    final latestTrace = ws.runtimeTrace.isEmpty ? null : ws.runtimeTrace.last;
+
     return CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.delete): () => _deleteSelection(ws),
@@ -327,6 +329,12 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
             )),
           ),
         ),
+        if (ws.runtimeTrace.isNotEmpty || ws.runtimeDiagnostic != null)
+          _ExecutionInspector(
+            trace: ws.runtimeTrace,
+            diagnostic: ws.runtimeDiagnostic,
+            latest: latestTrace,
+          ),
         Expanded(
           child: SizedBox.expand(
             key: _viewportKey,
@@ -633,4 +641,39 @@ class _CanvasMinimapPainter extends CustomPainter {
       oldDelegate.blocks != blocks ||
       oldDelegate.transformation.value != transformation.value ||
       oldDelegate.viewportSize != viewportSize;
+}
+
+
+class _ExecutionInspector extends StatelessWidget {
+  const _ExecutionInspector({required this.trace, required this.diagnostic, required this.latest});
+  final List<RuntimeTraceEvent> trace;
+  final RuntimeDiagnostic? diagnostic;
+  final RuntimeTraceEvent? latest;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final failure = diagnostic;
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+      color: failure == null ? colors.surfaceContainerHighest : colors.errorContainer,
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          const Icon(Icons.bug_report_outlined, size: 16),
+          Text('${trace.length} instruction visits'),
+          if (latest != null)
+            Text('Last: #${latest.instructionIndex ?? '-'} ${latest.op?.name ?? 'instruction'} · ${latest.blockId}'),
+          if (failure != null)
+            Text(
+              'Error at #${failure.instructionIndex ?? '-'} ${failure.op?.name ?? ''} · ${failure.blockId}: ${failure.message}',
+              style: TextStyle(color: colors.onErrorContainer),
+            ),
+        ],
+      ),
+    );
+  }
 }
