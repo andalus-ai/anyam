@@ -108,6 +108,43 @@ void main() {
     expect(workspace.canStepForward, isFalse);
   });
 
+  test('pause, step into, and step over control live execution', () async {
+    workspace.blocks = [
+      Block('move-east', 'move', const {'steps': '10'}),
+      Block('move-east-again', 'move', const {'steps': '10'}),
+      Block('turn', 'turn', const {'degrees': '90'}),
+      Block('move-north', 'move', const {'steps': '5'}),
+    ];
+
+    final execution = workspace.run();
+    workspace.pauseExecution();
+    await Future<void>.delayed(const Duration(milliseconds: 160));
+
+    expect(workspace.running, isTrue);
+    expect(workspace.executionPaused, isTrue);
+    expect(workspace.runtimeTrace, hasLength(1));
+    expect(workspace.pos.dx, closeTo(10, 0.000001));
+
+    workspace.stepOver();
+    await Future<void>.delayed(const Duration(milliseconds: 160));
+    expect(workspace.executionPaused, isTrue);
+    expect(workspace.runtimeTrace, hasLength(2));
+    expect(workspace.pos.dx, closeTo(20, 0.000001));
+
+    workspace.stepInto();
+    await Future<void>.delayed(const Duration(milliseconds: 160));
+    expect(workspace.executionPaused, isTrue);
+    expect(workspace.runtimeTrace, hasLength(3));
+    expect(workspace.heading, 90);
+
+    workspace.resumeExecution();
+    await execution;
+    expect(workspace.running, isFalse);
+    expect(workspace.pos.dx, closeTo(20, 0.000001));
+    expect(workspace.pos.dy, closeTo(5, 0.000001));
+    expect(workspace.runtimeTrace, hasLength(4));
+  });
+
   test('a new run replaces the previous execution timeline', () async {
     workspace.blocks = [
       Block('move-east', 'move', const {'steps': '5'}),
