@@ -145,6 +145,42 @@ void main() {
     expect(workspace.runtimeTrace, hasLength(4));
   });
 
+  test('step over completes a structured repeat block', () async {
+    workspace.blocks = [
+      Block('before-repeat', 'move', const {'steps': '1'}),
+      Block('repeat-three', 'repeat', const {'count': '3'}, {
+        'body': [Block('inside-repeat', 'move', const {'steps': '2'})],
+      }),
+      Block('after-repeat', 'move', const {'steps': '10'}),
+    ];
+
+    final execution = workspace.run();
+    workspace.pauseExecution();
+    await Future<void>.delayed(const Duration(milliseconds: 160));
+    expect(workspace.executionPaused, isTrue);
+    expect(workspace.runtimeTrace.map((event) => event.blockId), ['before-repeat']);
+
+    workspace.stepOver();
+    await Future<void>.delayed(const Duration(milliseconds: 900));
+    expect(workspace.executionPaused, isTrue);
+    expect(workspace.runtimeTrace.map((event) => event.blockId), [
+      'before-repeat',
+      'repeat-three',
+      'inside-repeat',
+      'repeat-three',
+      'inside-repeat',
+      'repeat-three',
+      'inside-repeat',
+      'repeat-three',
+    ]);
+    expect(workspace.pos.dx, closeTo(7, 0.000001));
+
+    workspace.resumeExecution();
+    await execution;
+    expect(workspace.pos.dx, closeTo(17, 0.000001));
+    expect(workspace.runtimeTrace.last.blockId, 'after-repeat');
+  });
+
   test('a new run replaces the previous execution timeline', () async {
     workspace.blocks = [
       Block('move-east', 'move', const {'steps': '5'}),
