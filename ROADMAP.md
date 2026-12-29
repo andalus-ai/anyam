@@ -61,14 +61,17 @@ This roadmap is a sequencing proposal, not a release-date commitment. It favors 
 - [x] Add Back/Forward navigation over recorded execution checkpoints.
 - [x] Continue execution from a historical checkpoint, truncating the abandoned future branch.
 - [x] Invalidate stale execution history when the edited program changes, including undo/redo.
-- [ ] Recompile edited programs and resume from explicitly compatible source checkpoints.
 - [x] Compile typed IR into deterministic flat bytecode with source block mappings.
 - [x] Add an explicit VM with program counter, variable store, and loop-frame stack.
 - [x] Support pause, resume, and single-instruction stepping at VM instruction boundaries.
 - [x] Add complete VM-state snapshots; require a host adapter before promising reversible external effects.
 - [x] Prove interpreter/VM parity for supported built-in statements and custom operations (representative nested control-flow and extension-effect coverage).
+- [x] Specify conservative source-aware checkpoint compatibility rules ([ADR 0002](docs/adr/0002-source-aware-checkpoint-compatibility.md)).
+- [ ] Add semantic instruction fingerprints and pure compatibility analysis.
+- [ ] Validate active control-flow/loop-frame mappings and snapshot rebasing.
+- [ ] Recompile edited programs and resume only from explicitly compatible source checkpoints.
 
-**Exit criteria:** programs can pause and resume without replaying prior instructions; one step executes at most one instruction; snapshots restore VM control-flow state; host effects are only advertised as reversible when the host supports restoration.
+**Exit criteria:** programs can pause and resume without replaying prior instructions; one step executes at most one instruction; snapshots restore VM control-flow state; edited programs reuse checkpoints only when bytecode, control context, data dependencies, and host effects are proven compatible.
 
 ## Phase 5 — Code generation
 
