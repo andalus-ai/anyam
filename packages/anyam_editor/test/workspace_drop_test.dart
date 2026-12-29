@@ -80,6 +80,35 @@ void main() {
     ]);
   });
 
+  test('nudges floating blocks together and restores them with one undo', () {
+    final a = Block('a', 'statement', const {}).place((8, 12));
+    final b = Block('b', 'statement', const {}).place((32, 48));
+    final nested = Block('nested', 'statement', const {});
+    final parent = Block('parent', 'container', const {}, {'body': [nested]}).place((64, 72));
+    workspace.blocks = [a, b, parent];
+
+    workspace.moveFloatingBlocks(['a', 'b', 'nested'], 16, -20);
+
+    expect(workspace.blocks.map((block) => block.at), [
+      (24.0, 0.0),
+      (48.0, 28.0),
+      (64.0, 72.0),
+    ]);
+    workspace.undo();
+    expect(workspace.blocks.map((block) => block.at), [
+      (8.0, 12.0),
+      (32.0, 48.0),
+      (64.0, 72.0),
+    ]);
+  });
+
+  test('does not create history for a nudge with no matching floating blocks', () {
+    workspace.blocks = [Block('a', 'statement', const {})];
+    workspace.moveFloatingBlocks(['missing'], 1, 0);
+    workspace.undo();
+    expect(workspace.blocks.single.id, 'a');
+  });
+
   test('removes a multi-selection as one undoable edit', () {
     final a = Block('a', 'statement', const {});
     final b = Block('b', 'statement', const {});
