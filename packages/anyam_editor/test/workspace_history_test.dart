@@ -192,4 +192,50 @@ void main() {
     expect(workspace.canStepForward, isFalse);
     expect(workspace.canContinueFromHistory, isFalse);
   });
+
+  test('editing the program invalidates incompatible execution history', () async {
+    workspace.blocks = [
+      Block('move-east', 'move', const {'steps': '5'}),
+      Block('turn', 'turn', const {'degrees': '90'}),
+    ];
+
+    await workspace.run();
+    workspace.stepBack();
+    expect(workspace.canStepForward, isTrue);
+    expect(workspace.runtimeSnapshot, isNotNull);
+
+    workspace.edit('move-east', 'steps', '20');
+
+    expect(workspace.historyLength, 0);
+    expect(workspace.historyPosition, 0);
+    expect(workspace.canStepBack, isFalse);
+    expect(workspace.canStepForward, isFalse);
+    expect(workspace.canContinueFromHistory, isFalse);
+    expect(workspace.runtimeSnapshot, isNull);
+    expect(workspace.variables, isEmpty);
+    expect(workspace.pos, Offset.zero);
+    expect(workspace.heading, 0);
+    expect(workspace.lines, isEmpty);
+  });
+
+  test('undo and redo edits also invalidate execution history', () async {
+    workspace.blocks = [
+      Block('move-east', 'move', const {'steps': '5'}),
+    ];
+
+    await workspace.run();
+    workspace.edit('move-east', 'steps', '8');
+    expect(workspace.historyLength, 0);
+
+    workspace.undo();
+    expect(workspace.blocks.single.values['steps'], '5');
+    expect(workspace.historyLength, 0);
+    expect(workspace.runtimeSnapshot, isNull);
+
+    workspace.redo();
+    expect(workspace.blocks.single.values['steps'], '8');
+    expect(workspace.historyLength, 0);
+    expect(workspace.runtimeSnapshot, isNull);
+  });
+
 }

@@ -74,6 +74,8 @@ The core VM owns its program counter, variables, loop frames, status, instructio
 
 A `MachineSnapshot` restores VM-owned state. The editor additionally captures its built-in turtle position, heading, drawing lines, spoken output, and turtle state map in a workspace checkpoint. Back/Forward navigation restores both layers without re-executing instructions.
 
+Execution checkpoints are tied to the exact compiled program. Replacing or editing the block program (including undo/redo) invalidates the active VM and its history, preventing a program counter from being restored against different bytecode. Continuing a modified program from a compatible source location is a separate future capability; the editor does not currently attempt unsafe automatic remapping.
+
 This is reversible for the state explicitly captured by the workspace adapter. Arbitrary extension operations may still perform external side effects that are not represented in that checkpoint; those effects must not be described as reversible. See [ADR 0001](adr/0001-resumable-execution-vm.md).
 
 ## 5. Target architecture
