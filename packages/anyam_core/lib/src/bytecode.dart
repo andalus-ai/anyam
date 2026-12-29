@@ -233,12 +233,6 @@ class BytecodeProgram {
 
 /// Lowers structured IR into flat control-flow instructions.
 class BytecodeCompiler {
-  BytecodeProgram compile(List<Stmt> statements) {
-    final code = <BytecodeInstruction>[];
-    _compileStatements(statements, code);
-    return BytecodeProgram(code);
-  }
-
   void _compileStatements(
     List<Stmt> statements,
     List<BytecodeInstruction> code,
