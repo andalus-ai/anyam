@@ -289,4 +289,12 @@ void main() {
     expect(workspace.runtimeSnapshot, isNull);
   });
 
+  test('blocks cannot be mutated without going through the setter', () {
+    workspace.blocks = [Block('move-east', 'move', const {'steps': '5'})];
+    final view = workspace.blocks;
+
+    expect(() => view.add(Block('turn', 'turn')), throwsUnsupportedError);
+    expect(() => view[0] = Block('turn', 'turn'), throwsUnsupportedError);
+    expect(workspace.blocks.single.id, 'move-east');
+  });
 }
