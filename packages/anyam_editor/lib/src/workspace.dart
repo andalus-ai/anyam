@@ -415,6 +415,13 @@ class Workspace extends ChangeNotifier implements Turtle {
   bool get canStepBack => !running && _historyCursor > 0;
   bool get canStepForward =>
       !running && _historyCursor >= 0 && _historyCursor < _history.length - 1;
+  /// Whether execution can continue from the selected historical checkpoint.
+  bool get canContinueFromHistory =>
+      !running &&
+      _machine != null &&
+      _historyCursor >= 0 &&
+      _historyCursor < _history.length - 1 &&
+      _history[_historyCursor].machine.status == MachineStatus.paused;
   int get historyPosition => _historyCursor < 0 ? 0 : _historyCursor + 1;
   int get historyLength => _history.length;
 
@@ -482,6 +489,72 @@ class Workspace extends ChangeNotifier implements Turtle {
   /// Restore the previous instruction boundary, including built-in turtle state.
   void stepBack() {
     if (canStepBack) _restoreCheckpoint(_historyCursor - 1);
+  }
+
+  /// Continue VM execution from the selected checkpoint, discarding its future.
+  ///
+  /// This keeps the restored machine/program counter and variable store rather
+  /// than compiling or replaying the program. The new execution replaces the
+  /// abandoned future checkpoints with a new branch.
+  Future<void> continueFromHistory() async {
+    if (!canContinueFromHistory) return;
+    final machine = _machine!;
+    _history.removeRange(_historyCursor + 1, _history.length);
+    _stop = false;
+    error = null;
+    runtimeDiagnostic = null;
+    solved = false;
+    await _continueMachine(machine);
+  }
+
+  Future<void> _continueMachine(AnyamMachine machine) async {
+    running = true;
+    notifyListeners();
+    var done = false;
+    try {
+      while (!_stop &&
+          machine.status != MachineStatus.completed &&
+          machine.status != MachineStatus.failed) {
+        final traceLength = machine.trace.length;
+        final status = machine.step();
+        if (machine.trace.length > traceLength) {
+          final event = machine.trace.last;
+          active = event.blockId;
+          runtimeTrace.add(RuntimeTraceEvent(
+            step: event.step,
+            blockId: event.blockId,
+          ));
+          notifyListeners();
+        }
+        _recordCheckpoint(machine);
+        if (status == MachineStatus.paused) machine.resume();
+        if (status == MachineStatus.completed) done = true;
+        if (status == MachineStatus.failed) break;
+        if (!_stop) {
+          await Future.delayed(const Duration(milliseconds: 120));
+        }
+      }
+      final vmDiagnostic = machine.diagnostic;
+      if (vmDiagnostic != null) {
+        runtimeDiagnostic = RuntimeDiagnostic(
+          code: vmDiagnostic.code,
+          message: vmDiagnostic.message,
+          blockId: vmDiagnostic.blockId,
+          step: vmDiagnostic.step,
+        );
+        error = vmDiagnostic.message;
+      }
+      final drawn = [
+        for (final (a, b) in lines) ((a.dx, a.dy), (b.dx, b.dy))
+      ];
+      solved = done && (challenge?.matches(drawn) ?? false);
+      if (solved && completed.add(challenge!.id)) _saveProgress();
+    } catch (e) {
+      error = 'Execution failed: $e';
+    }
+    running = false;
+    active = null;
+    notifyListeners();
   }
 
   /// Restore the next recorded instruction boundary without re-executing it.
