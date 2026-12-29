@@ -239,6 +239,12 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
             latest: latestTrace,
             selectedIndex: ws.selectedTraceIndex,
             onSelect: ws.selectTraceEvent,
+            isRunning: ws.canControlExecution,
+            isPaused: ws.executionPaused,
+            onPause: ws.pauseExecution,
+            onResume: ws.resumeExecution,
+            onStepInto: ws.stepInto,
+            onStepOver: ws.stepOver,
             onJumpToBlock: (id) {
               final block = _findBlock(ws.blocks, id);
               if (block?.at case (final x, final y)) {
@@ -512,13 +518,19 @@ class _CanvasMinimapPainter extends CustomPainter {
 
 
 class _ExecutionInspector extends StatelessWidget {
-  const _ExecutionInspector({required this.trace, required this.diagnostic, required this.latest, required this.selectedIndex, required this.onSelect, required this.onJumpToBlock});
+  const _ExecutionInspector({required this.trace, required this.diagnostic, required this.latest, required this.selectedIndex, required this.onSelect, required this.onJumpToBlock, required this.isRunning, required this.isPaused, required this.onPause, required this.onResume, required this.onStepInto, required this.onStepOver});
   final List<RuntimeTraceEvent> trace;
   final RuntimeDiagnostic? diagnostic;
   final RuntimeTraceEvent? latest;
   final int? selectedIndex;
   final ValueChanged<int> onSelect;
   final ValueChanged<String> onJumpToBlock;
+  final bool isRunning;
+  final bool isPaused;
+  final VoidCallback onPause;
+  final VoidCallback onResume;
+  final VoidCallback onStepInto;
+  final VoidCallback onStepOver;
 
   @override
   Widget build(BuildContext context) {
@@ -536,8 +548,35 @@ class _ExecutionInspector extends StatelessWidget {
             runSpacing: 4,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-          const Icon(Icons.bug_report_outlined, size: 16),
-          Text('${trace.length} instruction visits'),
+              const Icon(Icons.bug_report_outlined, size: 16),
+              Text('${trace.length} instruction visits'),
+              if (isRunning && !isPaused)
+                IconButton(
+                  tooltip: 'Pause execution',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onPause,
+                  icon: const Icon(Icons.pause, size: 18),
+                ),
+              if (isRunning && isPaused) ...[
+                IconButton(
+                  tooltip: 'Resume execution',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onResume,
+                  icon: const Icon(Icons.play_arrow, size: 18),
+                ),
+                IconButton(
+                  tooltip: 'Step into (one instruction)',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onStepInto,
+                  icon: const Icon(Icons.skip_next, size: 18),
+                ),
+                IconButton(
+                  tooltip: 'Step over (current source block)',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onStepOver,
+                  icon: const Icon(Icons.redo, size: 18),
+                ),
+              ],
           if (latest != null)
             Text('Last: #${latest.instructionIndex ?? '-'} ${latest.op?.name ?? 'instruction'} · ${latest.blockId}'),
               if (failure != null)
