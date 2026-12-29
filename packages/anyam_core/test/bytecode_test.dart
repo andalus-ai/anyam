@@ -265,11 +265,12 @@ void main() {
       expect(turtle.turns, isEmpty);
       expect(machine.diagnostic?.code, 'unknown_runtime_operation');
       expect(machine.diagnostic?.blockId, 'custom');
-      expect(machine.diagnostic?.instructionIndex, 2);
+      // 0 branch, 1 then, 2 jump over else, 3 else, 4 custom
+      expect(machine.diagnostic?.instructionIndex, 4);
       expect(machine.diagnostic?.op, BytecodeOp.custom);
-      expect(observedTrace, hasLength(3));
-      expect(observedTrace.map((event) => event.blockId), ['if', 'then', 'custom']);
-      expect(observedTrace.map((event) => event.pc), [0, 1, 2]);
+      expect(observedTrace, hasLength(4));
+      expect(observedTrace.map((event) => event.blockId), ['if', 'then', 'if', 'custom']);
+      expect(observedTrace.map((event) => event.pc), [0, 1, 2, 4]);
     });
 
     test('rejects a snapshot from a different bytecode program', () {
