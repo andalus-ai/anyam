@@ -579,6 +579,359 @@ class Workspace extends ChangeNotifier implements Turtle {
   Map<String, num> get variables =>
       Map.unmodifiable(_machine?.variables ?? const <String, num>{});
 
+  final _watchedVariables = <String>{};
+
+  /// Variable names selected for inspection, independent of timeline position.
+  Set<String> get watchedVariables => Set.unmodifiable(_watchedVariables);
+
+  /// Values are derived from the restored VM checkpoint, so Back/Forward and
+  /// trace selection automatically update every watch without replaying code.
+  Map<String, num?> get watchedValues => Map.unmodifiable({
+        for (final name in _watchedVariables) name: _machine?.variables[name],
+      });
+
+  /// Add a watch for a valid variable identifier.
+  bool addVariableWatch(String name) {
+    final normalized = name.trim();
+    if (!RegExp(r'^[A-Za-z_][A-Za-z0-9_]*
+  /// Active nested source contexts at the current VM instruction boundary.
+  List<MachineExecutionFrame> get executionFrames =>
+      _machine?.executionFrames ?? const [];
+
+
+  /// A VM checkpoint at the most recently executed instruction boundary.
+  MachineSnapshot? get runtimeSnapshot => _machine?.snapshot();
+
+  static const _maxHistoryEntries = 250;
+  final _history = <_WorkspaceCheckpoint>[];
+  int _historyCursor = -1;
+  int? _selectedTraceIndex;
+
+  /// Trace event currently represented by the restored execution checkpoint.
+  int? get selectedTraceIndex => _selectedTraceIndex;
+
+  bool get canStepBack => !running && _historyCursor > 0;
+  bool get canStepForward =>
+      !running && _historyCursor >= 0 && _historyCursor < _history.length - 1;
+  /// Whether execution can continue from the selected historical checkpoint.
+  bool get canContinueFromHistory =>
+      !running &&
+      _machine != null &&
+      _historyCursor >= 0 &&
+      _historyCursor < _history.length - 1 &&
+      _history[_historyCursor].machine.status == MachineStatus.paused;
+  int get historyPosition => _historyCursor < 0 ? 0 : _historyCursor + 1;
+  int get historyLength => _history.length;
+
+  void _recordCheckpoint(AnyamMachine machine) {
+    // An edit can invalidate the active VM while its async host loop is
+    // unwinding. Never allow that obsolete machine to recreate history.
+    if (!identical(_machine, machine)) return;
+    if (_historyCursor < _history.length - 1) {
+      _history.removeRange(_historyCursor + 1, _history.length);
+    }
+    _history.add(_WorkspaceCheckpoint(
+      machine: machine.snapshot(),
+      position: pos,
+      heading: heading,
+      lines: List.unmodifiable(lines),
+      said: List.unmodifiable(said),
+      state: Map.unmodifiable(state),
+    ));
+    if (_history.length > _maxHistoryEntries) {
+      _history.removeAt(0);
+    }
+    _historyCursor = _history.length - 1;
+    _selectedTraceIndex = machine.trace.isEmpty ? null : machine.trace.length - 1;
+  }
+
+  void _restoreCheckpoint(int index) {
+    if (running || index < 0 || index >= _history.length) return;
+    final machine = _machine;
+    if (machine == null) return;
+    final checkpoint = _history[index];
+    machine.restore(checkpoint.machine);
+    pos = checkpoint.position;
+    heading = checkpoint.heading;
+    lines
+      ..clear()
+      ..addAll(checkpoint.lines);
+    said
+      ..clear()
+      ..addAll(checkpoint.said);
+    state
+      ..clear()
+      ..addAll(checkpoint.state);
+    // Keep the complete visit list visible while the selected checkpoint moves
+    // backward and forward through it.
+    final vmDiagnostic = checkpoint.machine.diagnostic;
+    runtimeDiagnostic = vmDiagnostic == null
+        ? null
+        : RuntimeDiagnostic(
+            code: vmDiagnostic.code,
+            message: vmDiagnostic.message,
+            blockId: vmDiagnostic.blockId,
+            step: vmDiagnostic.step,
+            instructionIndex: vmDiagnostic.instructionIndex,
+            op: vmDiagnostic.op,
+          );
+    error = runtimeDiagnostic?.message;
+    active = checkpoint.machine.trace.isEmpty
+        ? null
+        : checkpoint.machine.trace.last.blockId;
+    final drawn = [
+      for (final (a, b) in lines) ((a.dx, a.dy), (b.dx, b.dy))
+    ];
+    solved = checkpoint.machine.status == MachineStatus.completed &&
+        (challenge?.matches(drawn) ?? false);
+    _historyCursor = index;
+    _selectedTraceIndex = checkpoint.machine.trace.isEmpty
+        ? null
+        : checkpoint.machine.trace.length - 1;
+    notifyListeners();
+  }
+
+  /// Restore the checkpoint immediately after [traceIndex]'s instruction.
+  ///
+  /// The history is bounded, so an older trace event may no longer have a
+  /// retained checkpoint. In that case the current state is left unchanged.
+  void selectTraceEvent(int traceIndex) {
+    if (running || traceIndex < 0 || traceIndex >= runtimeTrace.length) return;
+    final checkpointIndex = _history.indexWhere(
+      (checkpoint) => checkpoint.machine.trace.length == traceIndex + 1,
+    );
+    if (checkpointIndex >= 0) _restoreCheckpoint(checkpointIndex);
+  }
+
+  /// Restore the previous instruction boundary, including built-in turtle state.
+  void stepBack() {
+    if (canStepBack) _restoreCheckpoint(_historyCursor - 1);
+  }
+
+  /// Continue VM execution from the selected checkpoint, discarding its future.
+  ///
+  /// This keeps the restored machine/program counter and variable store rather
+  /// than compiling or replaying the program. The new execution replaces the
+  /// abandoned future checkpoints with a new branch.
+  Future<void> continueFromHistory() async {
+    if (!canContinueFromHistory) return;
+    final machine = _machine!;
+    _history.removeRange(_historyCursor + 1, _history.length);
+    _stop = false;
+    error = null;
+    runtimeDiagnostic = null;
+    solved = false;
+    await _continueMachine(machine);
+  }
+
+  Future<void> _continueMachine(AnyamMachine machine) async {
+    running = true;
+    notifyListeners();
+    var done = false;
+    try {
+      while (!_stop &&
+          machine.status != MachineStatus.completed &&
+          machine.status != MachineStatus.failed) {
+        final traceLength = machine.trace.length;
+        final status = machine.step();
+        if (machine.trace.length > traceLength) {
+          final event = machine.trace.last;
+          active = event.blockId;
+          runtimeTrace.add(RuntimeTraceEvent(
+            step: event.step,
+            blockId: event.blockId,
+          ));
+          notifyListeners();
+        }
+        _recordCheckpoint(machine);
+        if (status == MachineStatus.paused) machine.resume();
+        if (status == MachineStatus.completed) done = true;
+        if (status == MachineStatus.failed) break;
+        if (!_stop) {
+          await Future.delayed(const Duration(milliseconds: 120));
+        }
+      }
+      final vmDiagnostic = machine.diagnostic;
+      if (vmDiagnostic != null) {
+        runtimeDiagnostic = RuntimeDiagnostic(
+          code: vmDiagnostic.code,
+          message: vmDiagnostic.message,
+          blockId: vmDiagnostic.blockId,
+          step: vmDiagnostic.step,
+        );
+        error = vmDiagnostic.message;
+      }
+      final drawn = [
+        for (final (a, b) in lines) ((a.dx, a.dy), (b.dx, b.dy))
+      ];
+      solved = done && (challenge?.matches(drawn) ?? false);
+      if (solved && completed.add(challenge!.id)) _saveProgress();
+    } catch (e) {
+      error = 'Execution failed: $e';
+    }
+    running = false;
+    active = null;
+    notifyListeners();
+  }
+
+  /// Restore the next recorded instruction boundary without re-executing it.
+  void stepForward() {
+    if (canStepForward) _restoreCheckpoint(_historyCursor + 1);
+  }
+
+  Future<void> run() async {
+    error = null;
+    diagnostic = null;
+    runtimeDiagnostic = null;
+    runtimeTrace.clear();
+    lines.clear();
+    said.clear();
+    state.clear();
+    solved = false;
+    pos = Offset.zero;
+    heading = 0;
+    _stop = false;
+    _executionPaused = false;
+    _singleStepBudget = null;
+    _stepOverEndExclusive = null;
+    _program = null;
+    try {
+      _program = registry.compile(blocks);
+    } on CompileError catch (e) {
+      error = e.message;
+      diagnostic = e.diagnostic;
+      notifyListeners();
+      return;
+    }
+    _machine = null;
+    await _execute(_program!.body);
+  }
+  Future<void> click() async {
+    final machine = _machine;
+    final body = [
+      for (final h in _program?.handlers ?? const <EventHandler>[])
+        if (h.event == 'clicked') ...h.body
+    ];
+    if (running || machine == null || body.isEmpty) return;
+    runtimeTrace.clear();
+    runtimeDiagnostic = null;
+    error = null;
+    _stop = false;
+    _executionPaused = false;
+    _singleStepBudget = null;
+    _stepOverEndExclusive = null;
+    await _execute(body, initialVariables: machine.variables);
+  }
+  Future<void> _execute(
+    List<Stmt> body, {
+    Map<String, num> initialVariables = const {},
+  }) async {
+    running = true;
+    notifyListeners();
+    var done = false;
+    try {
+      final machine = AnyamMachine(
+        BytecodeCompiler().compile(body),
+        this,
+        ops: registry.ops,
+      );
+      machine.variables.addAll(initialVariables);
+      _machine = machine;
+      _history
+        ..clear();
+      _historyCursor = -1;
+      _recordCheckpoint(machine);
+
+      // The editor yields between VM instructions so stop requests, repainting,
+      // and source-block highlighting remain responsive on the UI isolate.
+      while (!_stop &&
+          machine.status != MachineStatus.completed &&
+          machine.status != MachineStatus.failed) {
+        if (_executionPaused) {
+          _executionGate ??= Completer<void>();
+          await _executionGate!.future;
+          _executionGate = null;
+          if (_stop) break;
+        }
+        final nextPc = machine.programCounter;
+        if (_stepOverEndExclusive != null && nextPc >= _stepOverEndExclusive!) {
+          _executionPaused = true;
+          _stepOverEndExclusive = null;
+          notifyListeners();
+          continue;
+        }
+        final traceLength = machine.trace.length;
+        final status = machine.step();
+        if (machine.trace.length > traceLength) {
+          final event = machine.trace.last;
+          active = event.blockId;
+          runtimeTrace.add(RuntimeTraceEvent(
+            step: event.step,
+            blockId: event.blockId,
+            instructionIndex: event.pc,
+            op: event.op,
+          ));
+          notifyListeners();
+        }
+
+        _recordCheckpoint(machine);
+        if (status == MachineStatus.paused) machine.resume();
+        if (_singleStepBudget != null && machine.trace.length > traceLength) {
+          _singleStepBudget = _singleStepBudget! - 1;
+          if (_singleStepBudget == 0) {
+            _singleStepBudget = null;
+            _executionPaused = true;
+            notifyListeners();
+          }
+        }
+        if (status == MachineStatus.completed) done = true;
+        if (status == MachineStatus.failed) break;
+        if (!_stop) {
+          await Future.delayed(const Duration(milliseconds: 120));
+        }
+      }
+
+      final diagnostic = machine.diagnostic;
+      if (diagnostic != null) {
+        runtimeDiagnostic = RuntimeDiagnostic(
+          code: diagnostic.code,
+          message: diagnostic.message,
+          blockId: diagnostic.blockId,
+          step: diagnostic.step,
+          instructionIndex: diagnostic.instructionIndex,
+          op: diagnostic.op,
+        );
+        error = diagnostic.message;
+      }
+      final drawn = [
+        for (final (a, b) in lines) ((a.dx, a.dy), (b.dx, b.dy))
+      ];
+      solved = done && (challenge?.matches(drawn) ?? false);
+      if (solved && completed.add(challenge!.id)) _saveProgress();
+    } catch (e) {
+      error = 'Execution failed: $e';
+    }
+    running = false;
+    _executionPaused = false;
+    _singleStepBudget = null;
+    _stepOverEndExclusive = null;
+    _executionGate = null;
+    active = null;
+    notifyListeners();
+  }
+}
+).hasMatch(normalized)) {
+      return false;
+    }
+    final changed = _watchedVariables.add(normalized);
+    if (changed) notifyListeners();
+    return changed;
+  }
+
+  void removeVariableWatch(String name) {
+    if (_watchedVariables.remove(name)) notifyListeners();
+  }
+
   /// Active nested source contexts at the current VM instruction boundary.
   List<MachineExecutionFrame> get executionFrames =>
       _machine?.executionFrames ?? const [];
