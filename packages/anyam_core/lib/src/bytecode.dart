@@ -137,11 +137,23 @@ class BytecodeProgram {
 
     for (var index = 0; index < instructions.length; index++) {
       final instruction = instructions[index];
+      BytecodeSourceSpan? parentSpan;
       for (final span in instruction.sourceSpans) {
-        if (span.start < 0 || span.endExclusive > instructions.length ||
-            span.start > index || span.endExclusive <= index) {
-          invalid(index, 'source span for "${span.blockId}" does not contain its instruction.');
+        if (span.start < 0 ||
+            span.endExclusive > instructions.length ||
+            span.start > index ||
+            span.endExclusive <= index) {
+          invalid(
+            index,
+            'source span for "${span.blockId}" does not contain its instruction.',
+          );
         }
+        if (parentSpan != null &&
+            (span.start < parentSpan.start ||
+                span.endExclusive > parentSpan.endExclusive)) {
+          invalid(index, 'source spans must be ordered from outermost to innermost.');
+        }
+        parentSpan = span;
       }
       switch (instruction.op) {
         case BytecodeOp.move:
@@ -225,7 +237,11 @@ class BytecodeProgram {
             'loopStart': instruction.loopStart,
             'sourceSpans': [
               for (final span in instruction.sourceSpans)
-                {'blockId': span.blockId, 'start': span.start, 'endExclusive': span.endExclusive},
+                {
+                  'blockId': span.blockId,
+                  'start': span.start,
+                  'endExclusive': span.endExclusive,
+                },
             ],
           }
       ]);
