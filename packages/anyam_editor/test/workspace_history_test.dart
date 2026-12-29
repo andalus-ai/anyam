@@ -56,6 +56,10 @@ void main() {
 
     await workspace.run();
 
+    expect(workspace.runtimeTrace, hasLength(3));
+    expect(workspace.runtimeTrace.map((event) => event.instructionIndex), [0, 1, 2]);
+    expect(workspace.runtimeTrace.map((event) => event.op), [BytecodeOp.assign, BytecodeOp.move, BytecodeOp.turn]);
+
     expect(workspace.historyLength, 4); // initial state + three instructions
     expect(workspace.historyPosition, 4);
     expect(workspace.variables['count'], 7);
