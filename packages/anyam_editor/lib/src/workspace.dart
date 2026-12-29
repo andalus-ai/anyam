@@ -35,11 +35,12 @@ class Workspace extends ChangeNotifier implements Turtle {
   final BlockRegistry registry;
   List<Block> _blocks = [];
 
-  /// The editable program. Replacing it invalidates execution checkpoints,
-  /// because their VM program counters refer to the previous compiled program.
-  List<Block> get blocks => _blocks;
+  /// The editable program. The returned view cannot be mutated in place;
+  /// callers must replace the program through the setter so execution history
+  /// is invalidated whenever the source changes.
+  List<Block> get blocks => List.unmodifiable(_blocks);
   set blocks(List<Block> value) {
-    _blocks = value;
+    _blocks = List.of(value);
     _invalidateExecutionHistory();
   }
 
