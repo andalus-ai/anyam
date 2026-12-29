@@ -44,5 +44,5 @@ jobs:
         run: |
           set -o pipefail
           { flutter pub get && flutter analyze && flutter test; } 2>&1 | tee out.txt ||
-            { echo "::error::$({ grep -m3 -A12 'EXCEPTION CAUGHT' out.txt; grep -E '\[E\]|^❌|::group::❌|warning •|error •|tests passed' out.txt; tail -n 8 out.txt; } | head -n 60 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
+            { echo "::error::$({ grep -m3 -A30 'EXCEPTION CAUGHT' out.txt; grep -E '\[E\]|^❌|::group::❌|warning •|error •|tests passed' out.txt; tail -n 8 out.txt; } | head -n 60 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
       - run: flutter build web

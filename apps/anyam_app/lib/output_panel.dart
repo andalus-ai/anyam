@@ -60,6 +60,7 @@ class OutputPanel extends ConsumerWidget {
         ),
       DropdownButton<Challenge?>(
         value: ws.challenge,
+        isExpanded: true, // long labels must not widen narrow panels
         items: [
           const DropdownMenuItem(value: null, child: Text('Free drawing')),
           for (final c in challenges)
