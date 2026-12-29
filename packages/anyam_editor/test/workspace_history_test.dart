@@ -196,6 +196,37 @@ void main() {
     expect(workspace.runtimeTrace.last.blockId, 'after-repeat');
   });
 
+  test('workspace exposes live nested frames and variables', () async {
+    workspace.blocks = [
+      Block('repeat-context', 'repeat', const {'count': '2'}, {
+        'body': [
+          Block('set-count', 'assign', const {'value': '7'}),
+          Block('move-inside', 'move', const {'steps': '1'}),
+        ],
+      }),
+    ];
+
+    final execution = workspace.run();
+    workspace.pauseExecution();
+    await Future<void>.delayed(const Duration(milliseconds: 160));
+
+    expect(workspace.executionFrames, hasLength(1));
+    expect(workspace.executionFrames.single.blockId, 'repeat-context');
+    expect(workspace.executionFrames.single.kind, 'loop');
+    expect(workspace.executionFrames.single.iteration, 1);
+
+    workspace.stepInto();
+    await Future<void>.delayed(const Duration(milliseconds: 160));
+    expect(workspace.variables['count'], 7);
+    expect(workspace.executionFrames.map((frame) => frame.blockId), [
+      'repeat-context',
+      'move-inside',
+    ]);
+
+    workspace.stop();
+    await execution;
+  });
+
   test('a new run replaces the previous execution timeline', () async {
     workspace.blocks = [
       Block('move-east', 'move', const {'steps': '5'}),
