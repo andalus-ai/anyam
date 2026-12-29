@@ -399,6 +399,10 @@ class Workspace extends ChangeNotifier implements Turtle {
   static const _maxHistoryEntries = 250;
   final _history = <_WorkspaceCheckpoint>[];
   int _historyCursor = -1;
+  int? _selectedTraceIndex;
+
+  /// Trace event currently represented by the restored execution checkpoint.
+  int? get selectedTraceIndex => _selectedTraceIndex;
 
   bool get canStepBack => !running && _historyCursor > 0;
   bool get canStepForward =>
@@ -422,6 +426,7 @@ class Workspace extends ChangeNotifier implements Turtle {
       _history.removeAt(0);
     }
     _historyCursor = _history.length - 1;
+    _selectedTraceIndex = machine.trace.isEmpty ? null : machine.trace.length - 1;
   }
 
   void _restoreCheckpoint(int index) {
@@ -466,7 +471,22 @@ class Workspace extends ChangeNotifier implements Turtle {
     solved = checkpoint.machine.status == MachineStatus.completed &&
         (challenge?.matches(drawn) ?? false);
     _historyCursor = index;
+    _selectedTraceIndex = checkpoint.machine.trace.isEmpty
+        ? null
+        : checkpoint.machine.trace.length - 1;
     notifyListeners();
+  }
+
+  /// Restore the checkpoint immediately after [traceIndex]'s instruction.
+  ///
+  /// The history is bounded, so an older trace event may no longer have a
+  /// retained checkpoint. In that case the current state is left unchanged.
+  void selectTraceEvent(int traceIndex) {
+    if (running || traceIndex < 0 || traceIndex >= runtimeTrace.length) return;
+    final checkpointIndex = _history.indexWhere(
+      (checkpoint) => checkpoint.machine.trace.length == traceIndex + 1,
+    );
+    if (checkpointIndex >= 0) _restoreCheckpoint(checkpointIndex);
   }
 
   /// Restore the previous instruction boundary, including built-in turtle state.
