@@ -74,8 +74,8 @@ void main() {
     expect(workspace.selectedTraceIndex, 1);
     expect(workspace.pos.dx, closeTo(12, 0.000001));
     expect(workspace.heading, 0);
-    expect(workspace.runtimeTrace, hasLength(2));
-    expect(workspace.runtimeTrace.last.blockId, 'move-east');
+    expect(workspace.runtimeTrace, hasLength(3)); // keep the full timeline selectable
+    expect(workspace.runtimeTrace.last.blockId, 'turn');
     expect(workspace.canStepForward, isTrue);
 
     workspace.selectTraceEvent(2); // restore the checkpoint after turn
