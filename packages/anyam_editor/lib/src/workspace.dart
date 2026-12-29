@@ -593,7 +593,18 @@ class Workspace extends ChangeNotifier implements Turtle {
   /// Add a watch for a valid variable identifier.
   bool addVariableWatch(String name) {
     final normalized = name.trim();
-    if (!RegExp(r'^[A-Za-z_][A-Za-z0-9_]*
+    if (!RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(normalized)) {
+      return false;
+    }
+    final changed = _watchedVariables.add(normalized);
+    if (changed) notifyListeners();
+    return changed;
+  }
+
+  void removeVariableWatch(String name) {
+    if (_watchedVariables.remove(name)) notifyListeners();
+  }
+
   /// Active nested source contexts at the current VM instruction boundary.
   List<MachineExecutionFrame> get executionFrames =>
       _machine?.executionFrames ?? const [];
