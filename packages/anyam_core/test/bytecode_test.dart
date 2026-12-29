@@ -49,6 +49,29 @@ void main() {
     });
 
 
+    test('records nested source spans across structured bytecode', () {
+      final program = BytecodeCompiler().compile([
+        Repeat('outer-repeat', NumLit(2), [
+          If('inner-if', Compare(NumLit(1), '<', NumLit(2)), [
+            Move('nested-move', NumLit(3)),
+          ], []),
+        ]),
+        Turn('after-repeat', NumLit(90)),
+      ]);
+
+      final loopEnter = program.instructions.first;
+      expect(loopEnter.sourceSpans.map((span) => span.blockId), ['outer-repeat']);
+      expect(loopEnter.sourceSpans.single.start, 0);
+      expect(loopEnter.sourceSpans.single.endExclusive, 4);
+
+      final nestedMove = program.instructions[2];
+      expect(nestedMove.sourceSpans.map((span) => span.blockId),
+          ['outer-repeat', 'inner-if', 'nested-move']);
+      expect(nestedMove.sourceSpans.last.start, 2);
+      expect(nestedMove.sourceSpans.last.endExclusive, 3);
+      expect(program.instructions.last.sourceSpans.single.blockId, 'after-repeat');
+    });
+
     test('rejects out-of-range jump targets', () {
       expect(
         () => BytecodeProgram([
