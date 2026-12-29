@@ -444,7 +444,7 @@ class Workspace extends ChangeNotifier implements Turtle {
     runtimeTrace
       ..clear()
       ..addAll(checkpoint.machine.trace.map((event) =>
-          RuntimeTraceEvent(step: event.step, blockId: event.blockId)));
+          RuntimeTraceEvent(step: event.step, blockId: event.blockId, instructionIndex: event.pc, op: event.op)));
     final vmDiagnostic = checkpoint.machine.diagnostic;
     runtimeDiagnostic = vmDiagnostic == null
         ? null
@@ -453,6 +453,8 @@ class Workspace extends ChangeNotifier implements Turtle {
             message: vmDiagnostic.message,
             blockId: vmDiagnostic.blockId,
             step: vmDiagnostic.step,
+            instructionIndex: vmDiagnostic.instructionIndex,
+            op: vmDiagnostic.op,
           );
     error = runtimeDiagnostic?.message;
     active = checkpoint.machine.trace.isEmpty
@@ -547,6 +549,8 @@ class Workspace extends ChangeNotifier implements Turtle {
           runtimeTrace.add(RuntimeTraceEvent(
             step: event.step,
             blockId: event.blockId,
+            instructionIndex: event.pc,
+            op: event.op,
           ));
           notifyListeners();
         }
@@ -567,6 +571,8 @@ class Workspace extends ChangeNotifier implements Turtle {
           message: diagnostic.message,
           blockId: diagnostic.blockId,
           step: diagnostic.step,
+          instructionIndex: diagnostic.instructionIndex,
+          op: diagnostic.op,
         );
         error = diagnostic.message;
       }
