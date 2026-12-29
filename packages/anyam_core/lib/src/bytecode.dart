@@ -413,6 +413,31 @@ class LoopFrame {
       );
 }
 
+/// One active source-level context at the current instruction boundary.
+///
+/// The current language has structured statements and counted loops rather
+/// than user-defined function calls, so these frames describe nested source
+/// blocks and active loop iterations rather than a function call stack.
+class MachineExecutionFrame {
+  const MachineExecutionFrame({
+    required this.blockId,
+    required this.kind,
+    required this.depth,
+    required this.start,
+    required this.endExclusive,
+    this.iteration,
+    this.totalIterations,
+  });
+
+  final String blockId;
+  final String kind;
+  final int depth;
+  final int start;
+  final int endExclusive;
+  final int? iteration;
+  final int? totalIterations;
+}
+
 /// Complete VM-owned state at an instruction boundary.
 class MachineSnapshot {
   MachineSnapshot({
@@ -468,6 +493,37 @@ class AnyamMachine {
   int stepsExecuted = 0;
   MachineStatus status = MachineStatus.ready;
   MachineDiagnostic? diagnostic;
+
+  /// Nested source contexts at the next instruction boundary.
+  /// Loop frames enrich their matching source span with iteration progress.
+  List<MachineExecutionFrame> get executionFrames {
+    if (programCounter >= program.instructions.length) {
+      return const [];
+    }
+    final spans = program.instructions[programCounter].sourceSpans;
+    return List.unmodifiable([
+      for (var depth = 0; depth < spans.length; depth++)
+        () {
+          final span = spans[depth];
+          LoopFrame? loop;
+          for (final candidate in _loopFrames) {
+            if (candidate.loopStart == span.start) {
+              loop = candidate;
+              break;
+            }
+          }
+          return MachineExecutionFrame(
+            blockId: span.blockId,
+            kind: loop == null ? 'statement' : 'loop',
+            depth: depth,
+            start: span.start,
+            endExclusive: span.endExclusive,
+            iteration: loop == null ? null : loop.total - loop.remaining + 1,
+            totalIterations: loop?.total,
+          );
+        }(),
+    ]);
+  }
 
   num _eval(Expr expression) => switch (expression) {
         NumLit(:final value) => value,
