@@ -249,7 +249,19 @@ class Workspace extends ChangeNotifier implements Turtle {
       notifyListeners();
     }
   }
+  int hintStep = 0;
+  List<String> get hints => challengeHints[challenge?.id] ?? const [];
+  String get hintText => hintStep == 0
+      ? challenge?.hint ?? ''
+      : 'Step $hintStep of ${hints.length}: ${hints[hintStep - 1]}';
+  void nextHint() {
+    if (hintStep >= hints.length) return;
+    hintStep++;
+    notifyListeners();
+  }
+
   void choose(Challenge? next) {
+    hintStep = 0;
     challenge = next;
     solved = false;
     notifyListeners();

@@ -69,10 +69,19 @@ class OutputPanel extends ConsumerWidget {
         ],
         onChanged: ws.choose,
       ),
-      Text('${challenges.where((c) => ws.completed.contains(c.id)).length}'
-          ' of ${challenges.length} solved'),
+      Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Flexible(
+            child: Text(
+                '${challenges.where((c) => ws.completed.contains(c.id)).length}'
+                ' of ${challenges.length} solved')),
+        if (ws.challenge != null)
+          TextButton(
+            onPressed: ws.hintStep < ws.hints.length ? ws.nextHint : null,
+            child: const Text('Hint'),
+          ),
+      ]),
       if (ws.challenge != null)
-        Text(ws.solved ? 'Solved!' : ws.challenge!.hint),
+        Text(ws.solved ? 'Solved!' : ws.hintText),
       SegmentedButton<String>(
         segments: [
           for (final l in [...targets.keys, 'IR'])

@@ -122,4 +122,14 @@ void main() {
     expect(restarted.completed, {'square'});
     expect(t.takeException(), isNull);
   });
+
+  testWidgets('hints appear one step at a time', (t) async {
+    final ws = await pump(t, const Size(1200, 800));
+    ws.choose(challenges.first);
+    await t.pump();
+    await t.tap(find.text('Hint'));
+    await t.pump();
+    expect(find.textContaining('Step 1 of 3'), findsOneWidget);
+    expect(challenges.every((c) => challengeHints[c.id] != null), isTrue);
+  });
 }
