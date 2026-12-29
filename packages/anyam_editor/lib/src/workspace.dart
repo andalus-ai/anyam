@@ -213,6 +213,25 @@ class Workspace extends ChangeNotifier implements Turtle {
       loose.place((x, y)),
     ]);
   }
+  /// Nudge selected top-level floating blocks as one undoable edit.
+  /// Positions are clamped to the non-negative canvas coordinate space.
+  void moveFloatingBlocks(Iterable<String> ids, double dx, double dy) {
+    final selected = ids.toSet();
+    if (selected.isEmpty || (dx == 0 && dy == 0)) return;
+    var changed = false;
+    final next = [
+      for (final block in blocks)
+        if (block.at case (final x, final y) when selected.contains(block.id))
+          block.place((max(0, x + dx), max(0, y + dy)))
+        else
+          block,
+    ];
+    for (var i = 0; i < blocks.length; i++) {
+      if (next[i] != blocks[i]) changed = true;
+    }
+    if (changed) _commit(next);
+  }
+
   void float(Block block, double x, double y) {
     final loose = block.type != stackType && isStatement(block)
         ? Block(_newId(), stackType, const {}, {
