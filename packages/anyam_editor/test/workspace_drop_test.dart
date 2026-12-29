@@ -102,6 +102,26 @@ void main() {
     ]);
   });
 
+  test('snaps a dragged anchor to nearest block edge and center', () {
+    final result = snapCanvasPosition(
+      const Offset(101, 53),
+      [const Rect.fromLTWH(80, 40, 32, 24)],
+    );
+    expect(result.position, const Offset(112, 52));
+    expect(result.verticalGuide, 112);
+    expect(result.horizontalGuide, 52);
+  });
+
+  test('does not snap when all alignment targets are outside threshold', () {
+    final result = snapCanvasPosition(
+      const Offset(101, 53),
+      [const Rect.fromLTWH(20, 20, 32, 24)],
+    );
+    expect(result.position, const Offset(101, 53));
+    expect(result.verticalGuide, isNull);
+    expect(result.horizontalGuide, isNull);
+  });
+
   test('does not create history for a nudge with no matching floating blocks', () {
     workspace.blocks = [Block('a', 'statement', const {})];
     workspace.moveFloatingBlocks(['missing'], 1, 0);
