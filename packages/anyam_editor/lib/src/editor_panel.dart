@@ -224,6 +224,19 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
     _transformation.value = canvasFitTransform(box.size);
   }
 
+  Block? _findBlock(List<Block> blocks, String id) {
+    for (final block in blocks) {
+      if (block.id == id) return block;
+      final nested = _findBlock(block.inputs.values.toList(), id);
+      if (nested != null) return nested;
+      for (final slot in block.slots.values) {
+        final nested = _findBlock(slot, id);
+        if (nested != null) return nested;
+      }
+    }
+    return null;
+  }
+
   void _jumpToScene(Offset scenePoint) {
     final box = _viewportKey.currentContext?.findRenderObject();
     if (box is! RenderBox || !box.hasSize) return;
@@ -334,6 +347,20 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
             trace: ws.runtimeTrace,
             diagnostic: ws.runtimeDiagnostic,
             latest: latestTrace,
+            selectedIndex: ws.selectedTraceIndex,
+            onSelect: ws.selectTraceEvent,
+            isRunning: ws.canControlExecution,
+            isPaused: ws.executionPaused,
+            onPause: ws.pauseExecution,
+            onResume: ws.resumeExecution,
+            onStepInto: ws.stepInto,
+            onStepOver: ws.stepOver,
+            onJumpToBlock: (id) {
+              final block = _findBlock(ws.blocks, id);
+              if (block?.at case (final x, final y)) {
+                _jumpToScene(Offset(x, y));
+              }
+            },
           ),
         Expanded(
           child: SizedBox.expand(
@@ -645,10 +672,19 @@ class _CanvasMinimapPainter extends CustomPainter {
 
 
 class _ExecutionInspector extends StatelessWidget {
-  const _ExecutionInspector({required this.trace, required this.diagnostic, required this.latest});
+  const _ExecutionInspector({required this.trace, required this.diagnostic, required this.latest, required this.selectedIndex, required this.onSelect, required this.onJumpToBlock, required this.isRunning, required this.isPaused, required this.onPause, required this.onResume, required this.onStepInto, required this.onStepOver});
   final List<RuntimeTraceEvent> trace;
   final RuntimeDiagnostic? diagnostic;
   final RuntimeTraceEvent? latest;
+  final int? selectedIndex;
+  final ValueChanged<int> onSelect;
+  final ValueChanged<String> onJumpToBlock;
+  final bool isRunning;
+  final bool isPaused;
+  final VoidCallback onPause;
+  final VoidCallback onResume;
+  final VoidCallback onStepInto;
+  final VoidCallback onStepOver;
 
   @override
   Widget build(BuildContext context) {
@@ -658,20 +694,88 @@ class _ExecutionInspector extends StatelessWidget {
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
       color: failure == null ? colors.surfaceContainerHighest : colors.errorContainer,
-      child: Wrap(
-        spacing: 12,
-        runSpacing: 4,
-        crossAxisAlignment: WrapCrossAlignment.center,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(Icons.bug_report_outlined, size: 16),
-          Text('${trace.length} instruction visits'),
+          Wrap(
+            spacing: 12,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              const Icon(Icons.bug_report_outlined, size: 16),
+              Text('${trace.length} instruction visits'),
+              if (isRunning && !isPaused)
+                IconButton(
+                  tooltip: 'Pause execution',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onPause,
+                  icon: const Icon(Icons.pause, size: 18),
+                ),
+              if (isRunning && isPaused) ...[
+                IconButton(
+                  tooltip: 'Resume execution',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onResume,
+                  icon: const Icon(Icons.play_arrow, size: 18),
+                ),
+                IconButton(
+                  tooltip: 'Step into (one instruction)',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onStepInto,
+                  icon: const Icon(Icons.skip_next, size: 18),
+                ),
+                IconButton(
+                  tooltip: 'Step over (current source block)',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: onStepOver,
+                  icon: const Icon(Icons.redo, size: 18),
+                ),
+              ],
           if (latest != null)
             Text('Last: #${latest.instructionIndex ?? '-'} ${latest.op?.name ?? 'instruction'} · ${latest.blockId}'),
-          if (failure != null)
-            Text(
-              'Error at #${failure.instructionIndex ?? '-'} ${failure.op?.name ?? ''} · ${failure.blockId}: ${failure.message}',
-              style: TextStyle(color: colors.onErrorContainer),
+              if (failure != null)
+                Text(
+                  'Error at #${failure.instructionIndex ?? '-'} ${failure.op?.name ?? ''} · ${failure.blockId}: ${failure.message}',
+                  style: TextStyle(color: colors.onErrorContainer),
+                ),
+            ],
+          ),
+          if (trace.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            SizedBox(
+              height: 34,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  for (var i = 0; i < trace.length; i++)
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(6),
+                        onTap: () {
+                          onSelect(i);
+                          onJumpToBlock(trace[i].blockId);
+                        },
+                        child: Container(
+                          alignment: Alignment.center,
+                          padding: const EdgeInsets.symmetric(horizontal: 9),
+                          decoration: BoxDecoration(
+                            color: selectedIndex == i
+                                ? colors.secondaryContainer
+                                : colors.surface,
+                            border: Border.all(color: selectedIndex == i
+                                ? colors.secondary
+                                : colors.outlineVariant),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text('#${trace[i].instructionIndex ?? i} ${trace[i].op?.name ?? 'op'} · ${trace[i].blockId}'),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
+          ],
         ],
       ),
     );

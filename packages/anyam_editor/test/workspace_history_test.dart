@@ -70,6 +70,18 @@ void main() {
     expect(workspace.canStepBack, isTrue);
     expect(workspace.canStepForward, isFalse);
 
+    workspace.selectTraceEvent(1); // restore the checkpoint after move
+    expect(workspace.selectedTraceIndex, 1);
+    expect(workspace.pos.dx, closeTo(12, 0.000001));
+    expect(workspace.heading, 0);
+    expect(workspace.runtimeTrace, hasLength(3)); // keep the full timeline selectable
+    expect(workspace.runtimeTrace.last.blockId, 'turn');
+    expect(workspace.canStepForward, isTrue);
+
+    workspace.selectTraceEvent(2); // restore the checkpoint after turn
+    expect(workspace.selectedTraceIndex, 2);
+    expect(workspace.heading, 90);
+
     workspace.stepBack(); // undo turn
     expect(workspace.heading, 0);
     expect(workspace.pos.dx, closeTo(12, 0.000001));
@@ -94,6 +106,43 @@ void main() {
     expect(workspace.heading, 90);
     expect(workspace.historyPosition, 4);
     expect(workspace.canStepForward, isFalse);
+  });
+
+  test('pause, step into, and step over control live execution', () async {
+    workspace.blocks = [
+      Block('move-east', 'move', const {'steps': '10'}),
+      Block('move-east-again', 'move', const {'steps': '10'}),
+      Block('turn', 'turn', const {'degrees': '90'}),
+      Block('move-north', 'move', const {'steps': '5'}),
+    ];
+
+    final execution = workspace.run();
+    workspace.pauseExecution();
+    await Future<void>.delayed(const Duration(milliseconds: 160));
+
+    expect(workspace.running, isTrue);
+    expect(workspace.executionPaused, isTrue);
+    expect(workspace.runtimeTrace, hasLength(1));
+    expect(workspace.pos.dx, closeTo(10, 0.000001));
+
+    workspace.stepOver();
+    await Future<void>.delayed(const Duration(milliseconds: 160));
+    expect(workspace.executionPaused, isTrue);
+    expect(workspace.runtimeTrace, hasLength(2));
+    expect(workspace.pos.dx, closeTo(20, 0.000001));
+
+    workspace.stepInto();
+    await Future<void>.delayed(const Duration(milliseconds: 160));
+    expect(workspace.executionPaused, isTrue);
+    expect(workspace.runtimeTrace, hasLength(3));
+    expect(workspace.heading, 90);
+
+    workspace.resumeExecution();
+    await execution;
+    expect(workspace.running, isFalse);
+    expect(workspace.pos.dx, closeTo(20, 0.000001));
+    expect(workspace.pos.dy, closeTo(5, 0.000001));
+    expect(workspace.runtimeTrace, hasLength(4));
   });
 
   test('a new run replaces the previous execution timeline', () async {
