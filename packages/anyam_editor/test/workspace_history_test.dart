@@ -166,4 +166,30 @@ void main() {
     expect(workspace.canStepBack, isTrue);
     expect(workspace.canStepForward, isFalse);
   });
+
+  test('Continue branches from the selected checkpoint', () async {
+    workspace.blocks = [
+      Block('set-count', 'assign', const {'value': '7'}),
+      Block('move-east', 'move', const {'steps': '12'}),
+      Block('turn', 'turn', const {'degrees': '90'}),
+    ];
+
+    await workspace.run();
+    expect(workspace.canContinueFromHistory, isFalse);
+
+    workspace.stepBack();
+    expect(workspace.historyPosition, 3);
+    expect(workspace.heading, 0);
+    expect(workspace.canContinueFromHistory, isTrue);
+
+    await workspace.continueFromHistory();
+
+    expect(workspace.heading, 90);
+    expect(workspace.pos.dx, closeTo(12, 0.000001));
+    expect(workspace.variables['count'], 7);
+    expect(workspace.historyPosition, 4);
+    expect(workspace.historyLength, 4);
+    expect(workspace.canStepForward, isFalse);
+    expect(workspace.canContinueFromHistory, isFalse);
+  });
 }
