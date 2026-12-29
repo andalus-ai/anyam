@@ -10,6 +10,8 @@ import 'block_view.dart';
 import 'loose_stack.dart';
 
 const _canvasSize = Size(1600, 1200);
+const _nudgeStep = 1.0;
+const _largeNudgeStep = 16.0;
 
 /// Snap a coordinate only when it is already close to the canvas grid.
 double snapCanvasCoordinate(double value) {
@@ -40,6 +42,10 @@ Matrix4 canvasFitTransform(Size viewport, {Size scene = _canvasSize}) {
     ..scale(scale);
 }
 
+/// True when a marquee rectangle overlaps any part of a rendered block.
+bool marqueeIntersectsBlockBounds(Rect selection, Rect blockBounds) =>
+    selection.overlaps(blockBounds);
+
 /// Free canvas: drop anywhere, or onto a gap to snap into the script.
 class EditorPanel extends ConsumerStatefulWidget {
   const EditorPanel({super.key});
@@ -51,7 +57,10 @@ class EditorPanel extends ConsumerStatefulWidget {
 class _EditorPanelState extends ConsumerState<EditorPanel> {
   final _transformation = TransformationController();
   final _viewportKey = GlobalKey();
+  final _canvasKey = GlobalKey();
+  final _blockKeys = <String, GlobalKey>{};
   final _selectedBlockIds = <String>{};
+  bool _marqueeAdditive = false;
   bool _marqueeMode = false;
   Offset? _marqueeStart;
   Offset? _marqueeCurrent;
@@ -70,14 +79,26 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
 
   void _finishMarquee(Workspace ws) {
     final rect = _marqueeRect;
-    if (rect != null) {
+    final canvasObject = _canvasKey.currentContext?.findRenderObject();
+    if (rect != null && canvasObject is RenderBox && canvasObject.hasSize) {
+      final hits = <String>{};
+      for (final block in ws.blocks.where((b) => b.at != null)) {
+        final object = _blockKeys[block.id]?.currentContext?.findRenderObject();
+        if (object is! RenderBox || !object.hasSize) continue;
+        final topLeft = canvasObject.globalToLocal(object.localToGlobal(Offset.zero));
+        final bottomRight = canvasObject.globalToLocal(
+          object.localToGlobal(Offset(object.size.width, object.size.height)),
+        );
+        if (marqueeIntersectsBlockBounds(
+          rect,
+          Rect.fromPoints(topLeft, bottomRight),
+        )) {
+          hits.add(block.id);
+        }
+      }
       setState(() {
-        _selectedBlockIds
-          ..clear()
-          ..addAll(ws.blocks.where((b) {
-            final at = b.at;
-            return at != null && rect.contains(Offset(at.$1, at.$2));
-          }).map((b) => b.id));
+        if (!_marqueeAdditive) _selectedBlockIds.clear();
+        _selectedBlockIds.addAll(hits);
       });
     }
     setState(() {
@@ -87,10 +108,26 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
     });
   }
 
-  void _toggleSelection(String id) {
+  void _selectBlock(String id) {
+    final keyboard = HardwareKeyboard.instance;
+    final additive = keyboard.isShiftPressed;
+    final toggle = keyboard.isControlPressed || keyboard.isMetaPressed;
     setState(() {
-      if (!_selectedBlockIds.add(id)) _selectedBlockIds.remove(id);
+      if (toggle) {
+        if (!_selectedBlockIds.add(id)) _selectedBlockIds.remove(id);
+      } else if (additive) {
+        _selectedBlockIds.add(id);
+      } else if (!_selectedBlockIds.contains(id)) {
+        _selectedBlockIds
+          ..clear()
+          ..add(id);
+      }
     });
+  }
+
+  void _nudgeSelection(Workspace ws, double dx, double dy) {
+    if (_selectedBlockIds.isEmpty) return;
+    ws.moveFloatingBlocks(_selectedBlockIds, dx, dy);
   }
 
   void _deleteSelection(Workspace ws) {
@@ -159,6 +196,14 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
         const SingleActivator(LogicalKeyboardKey.keyZ, meta: true): ws.undo,
         const SingleActivator(LogicalKeyboardKey.keyY, control: true): ws.redo,
         const SingleActivator(LogicalKeyboardKey.keyY, meta: true): ws.redo,
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _nudgeSelection(ws, -_nudgeStep, 0),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () => _nudgeSelection(ws, _nudgeStep, 0),
+        const SingleActivator(LogicalKeyboardKey.arrowUp): () => _nudgeSelection(ws, 0, -_nudgeStep),
+        const SingleActivator(LogicalKeyboardKey.arrowDown): () => _nudgeSelection(ws, 0, _nudgeStep),
+        const SingleActivator(LogicalKeyboardKey.arrowLeft, shift: true): () => _nudgeSelection(ws, -_largeNudgeStep, 0),
+        const SingleActivator(LogicalKeyboardKey.arrowRight, shift: true): () => _nudgeSelection(ws, _largeNudgeStep, 0),
+        const SingleActivator(LogicalKeyboardKey.arrowUp, shift: true): () => _nudgeSelection(ws, 0, -_largeNudgeStep),
+        const SingleActivator(LogicalKeyboardKey.arrowDown, shift: true): () => _nudgeSelection(ws, 0, _largeNudgeStep),
       },
       child: Focus(
         autofocus: true,
@@ -258,12 +303,14 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
                         child: SizedBox(
                           width: _canvasSize.width,
                           height: _canvasSize.height,
+                          key: _canvasKey,
                           child: Stack(children: [
                             Positioned.fill(
                               child: GestureDetector(
                                 behavior: HitTestBehavior.opaque,
                                 onPanStart: _marqueeMode
                                     ? (details) => setState(() {
+                                          _marqueeAdditive = HardwareKeyboard.instance.isShiftPressed;
                                           _marqueeStart = details.localPosition;
                                           _marqueeCurrent = details.localPosition;
                                         })
@@ -300,9 +347,13 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
                                   curve: Curves.easeOutCubic,
                                   left: x,
                                   top: y,
-                                  child: GestureDetector(
+                                  child: Builder(builder: (context) {
+                                    final blockKey = _blockKeys.putIfAbsent(b.id, GlobalKey.new);
+                                    return KeyedSubtree(
+                                      key: blockKey,
+                                      child: GestureDetector(
                                     behavior: HitTestBehavior.translucent,
-                                    onTap: () => _toggleSelection(b.id),
+                                    onTap: () => _selectBlock(b.id),
                                     child: Container(
                                       decoration: _selectedBlockIds.contains(b.id)
                                           ? BoxDecoration(
@@ -317,7 +368,9 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
                                           ? LooseStack(b)
                                           : BlockView(b),
                                     ),
-                                  ),
+                                      ),
+                                    );
+                                  }),
                                 ),
                           ]),
                         ),
