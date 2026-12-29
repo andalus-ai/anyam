@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:material_ui/material_ui.dart';
@@ -43,6 +44,11 @@ class Workspace extends ChangeNotifier implements Turtle {
   final runtimeTrace = <RuntimeTraceEvent>[];
   String language = 'Python';
   bool running = false, _stop = false;
+  bool _executionPaused = false;
+  Completer<void>? _executionGate;
+  int? _singleStepBudget;
+  String? _stepOverBlockId;
+  bool _stepOverStarted = false;
   var _id = 0, revision = 0;
   final _undo = <List<Block>>[], _redo = <List<Block>>[];
   String? _lastEdit;
@@ -385,7 +391,74 @@ class Workspace extends ChangeNotifier implements Turtle {
   void say(String text) => said.add(text);
   @override
   void turn(num d) => heading += d;
-  void stop() => _stop = true;
+  void stop() {
+    _stop = true;
+    _executionPaused = false;
+    if (!(_executionGate?.isCompleted ?? true)) _executionGate!.complete();
+  }
+
+  bool get executionPaused => _executionPaused;
+  bool get canControlExecution => running &&
+      _machine != null &&
+      _machine!.status != MachineStatus.completed &&
+      _machine!.status != MachineStatus.failed;
+
+  /// Pause after the current instruction has reached a checkpoint.
+  void pauseExecution() {
+    if (!canControlExecution || _executionPaused) return;
+    _executionPaused = true;
+    _singleStepBudget = null;
+    _stepOverBlockId = null;
+    notifyListeners();
+  }
+
+  /// Continue normal timed execution.
+  void resumeExecution() {
+    if (!canControlExecution || !_executionPaused) return;
+    _executionPaused = false;
+    _singleStepBudget = null;
+    _stepOverBlockId = null;
+    _stepOverStarted = false;
+    _releaseExecutionGate();
+    notifyListeners();
+  }
+
+  /// Execute exactly one bytecode instruction, then pause again.
+  void stepInto() {
+    if (!canControlExecution || !_executionPaused) return;
+    _singleStepBudget = 1;
+    _stepOverBlockId = null;
+    _stepOverStarted = false;
+    _executionPaused = false;
+    _releaseExecutionGate();
+    notifyListeners();
+  }
+
+  /// Execute the remaining adjacent bytecode instructions for the current
+  /// source block, stopping before the next source block begins.
+  ///
+  /// This is instruction-stream stepping, not call-stack stepping: structured
+  /// blocks that compile to jumps/loops may span multiple source block IDs.
+  void stepOver() {
+    final machine = _machine;
+    if (!canControlExecution || !_executionPaused || machine == null) return;
+    final pc = machine.programCounter;
+    if (pc >= machine.program.instructions.length) {
+      resumeExecution();
+      return;
+    }
+    _singleStepBudget = null;
+    _stepOverBlockId = machine.program.instructions[pc].blockId;
+    _stepOverStarted = false;
+    _executionPaused = false;
+    _releaseExecutionGate();
+    notifyListeners();
+  }
+
+  void _releaseExecutionGate() {
+    final gate = _executionGate;
+    if (gate != null && !gate.isCompleted) gate.complete();
+  }
   AnyamMachine? _machine;
   Program? _program;
 
@@ -509,6 +582,10 @@ class Workspace extends ChangeNotifier implements Turtle {
     pos = Offset.zero;
     heading = 0;
     _stop = false;
+    _executionPaused = false;
+    _singleStepBudget = null;
+    _stepOverBlockId = null;
+    _stepOverStarted = false;
     _program = null;
     try {
       _program = registry.compile(blocks);
@@ -532,6 +609,10 @@ class Workspace extends ChangeNotifier implements Turtle {
     runtimeDiagnostic = null;
     error = null;
     _stop = false;
+    _executionPaused = false;
+    _singleStepBudget = null;
+    _stepOverBlockId = null;
+    _stepOverStarted = false;
     await _execute(body, initialVariables: machine.variables);
   }
   Future<void> _execute(
@@ -559,6 +640,23 @@ class Workspace extends ChangeNotifier implements Turtle {
       while (!_stop &&
           machine.status != MachineStatus.completed &&
           machine.status != MachineStatus.failed) {
+        if (_executionPaused) {
+          _executionGate ??= Completer<void>();
+          await _executionGate!.future;
+          _executionGate = null;
+          if (_stop) break;
+        }
+        final nextPc = machine.programCounter;
+        if (_stepOverStarted &&
+            _stepOverBlockId != null &&
+            nextPc < machine.program.instructions.length &&
+            machine.program.instructions[nextPc].blockId != _stepOverBlockId) {
+          _executionPaused = true;
+          _stepOverBlockId = null;
+          _stepOverStarted = false;
+          notifyListeners();
+          continue;
+        }
         final traceLength = machine.trace.length;
         final status = machine.step();
         if (machine.trace.length > traceLength) {
@@ -575,6 +673,18 @@ class Workspace extends ChangeNotifier implements Turtle {
 
         _recordCheckpoint(machine);
         if (status == MachineStatus.paused) machine.resume();
+        if (_stepOverBlockId != null && machine.trace.length > traceLength &&
+            machine.trace.last.blockId == _stepOverBlockId) {
+          _stepOverStarted = true;
+        }
+        if (_singleStepBudget != null && machine.trace.length > traceLength) {
+          _singleStepBudget = _singleStepBudget! - 1;
+          if (_singleStepBudget == 0) {
+            _singleStepBudget = null;
+            _executionPaused = true;
+            notifyListeners();
+          }
+        }
         if (status == MachineStatus.completed) done = true;
         if (status == MachineStatus.failed) break;
         if (!_stop) {
@@ -603,6 +713,11 @@ class Workspace extends ChangeNotifier implements Turtle {
       error = 'Execution failed: $e';
     }
     running = false;
+    _executionPaused = false;
+    _singleStepBudget = null;
+    _stepOverBlockId = null;
+    _stepOverStarted = false;
+    _executionGate = null;
     active = null;
     notifyListeners();
   }
