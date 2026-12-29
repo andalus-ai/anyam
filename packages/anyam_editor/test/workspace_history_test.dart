@@ -36,6 +36,20 @@ BlockDef _assignDef() => BlockDef(
       ),
     );
 
+BlockDef _repeatDef() => BlockDef(
+      'repeat',
+      'Repeat {count}',
+      'cavity',
+      0xFF000000,
+      const {'count': '3'},
+      (block, scope) => Repeat(
+        block.id,
+        scope.expr(block.values['count']!),
+        scope.lower(block.slots['body']!),
+      ),
+      slots: const ['body'],
+    );
+
 void main() {
   late Workspace workspace;
 
@@ -43,7 +57,8 @@ void main() {
     final registry = BlockRegistry()
       ..register(_moveDef())
       ..register(_turnDef())
-      ..register(_assignDef());
+      ..register(_assignDef())
+      ..register(_repeatDef());
     workspace = Workspace(registry);
   });
 
@@ -143,6 +158,42 @@ void main() {
     expect(workspace.pos.dx, closeTo(20, 0.000001));
     expect(workspace.pos.dy, closeTo(5, 0.000001));
     expect(workspace.runtimeTrace, hasLength(4));
+  });
+
+  test('step over completes a structured repeat block', () async {
+    workspace.blocks = [
+      Block('before-repeat', 'move', const {'steps': '1'}),
+      Block('repeat-three', 'repeat', const {'count': '3'}, {
+        'body': [Block('inside-repeat', 'move', const {'steps': '2'})],
+      }),
+      Block('after-repeat', 'move', const {'steps': '10'}),
+    ];
+
+    final execution = workspace.run();
+    workspace.pauseExecution();
+    await Future<void>.delayed(const Duration(milliseconds: 160));
+    expect(workspace.executionPaused, isTrue);
+    expect(workspace.runtimeTrace.map((event) => event.blockId), ['before-repeat']);
+
+    workspace.stepOver();
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    expect(workspace.executionPaused, isTrue);
+    expect(workspace.runtimeTrace.map((event) => event.blockId), [
+      'before-repeat',
+      'repeat-three',
+      'inside-repeat',
+      'repeat-three',
+      'inside-repeat',
+      'repeat-three',
+      'inside-repeat',
+      'repeat-three',
+    ]);
+    expect(workspace.pos.dx, closeTo(7, 0.000001));
+
+    workspace.resumeExecution();
+    await execution;
+    expect(workspace.pos.dx, closeTo(17, 0.000001));
+    expect(workspace.runtimeTrace.last.blockId, 'after-repeat');
   });
 
   test('a new run replaces the previous execution timeline', () async {

@@ -74,8 +74,7 @@ class Workspace extends ChangeNotifier implements Turtle {
   bool _executionPaused = false;
   Completer<void>? _executionGate;
   int? _singleStepBudget;
-  String? _stepOverBlockId;
-  bool _stepOverStarted = false;
+  int? _stepOverEndExclusive;
   var _id = 0, revision = 0;
   final _undo = <List<Block>>[], _redo = <List<Block>>[];
   String? _lastEdit;
@@ -523,7 +522,7 @@ class Workspace extends ChangeNotifier implements Turtle {
     if (!canControlExecution || _executionPaused) return;
     _executionPaused = true;
     _singleStepBudget = null;
-    _stepOverBlockId = null;
+    _stepOverEndExclusive = null;
     notifyListeners();
   }
 
@@ -532,8 +531,7 @@ class Workspace extends ChangeNotifier implements Turtle {
     if (!canControlExecution || !_executionPaused) return;
     _executionPaused = false;
     _singleStepBudget = null;
-    _stepOverBlockId = null;
-    _stepOverStarted = false;
+    _stepOverEndExclusive = null;
     _releaseExecutionGate();
     notifyListeners();
   }
@@ -542,8 +540,7 @@ class Workspace extends ChangeNotifier implements Turtle {
   void stepInto() {
     if (!canControlExecution || !_executionPaused) return;
     _singleStepBudget = 1;
-    _stepOverBlockId = null;
-    _stepOverStarted = false;
+    _stepOverEndExclusive = null;
     _executionPaused = false;
     _releaseExecutionGate();
     notifyListeners();
@@ -563,8 +560,8 @@ class Workspace extends ChangeNotifier implements Turtle {
       return;
     }
     _singleStepBudget = null;
-    _stepOverBlockId = machine.program.instructions[pc].blockId;
-    _stepOverStarted = false;
+    final spans = machine.program.instructions[pc].sourceSpans;
+    _stepOverEndExclusive = spans.isEmpty ? pc + 1 : spans.last.endExclusive;
     _executionPaused = false;
     _releaseExecutionGate();
     notifyListeners();
@@ -775,8 +772,7 @@ class Workspace extends ChangeNotifier implements Turtle {
     _stop = false;
     _executionPaused = false;
     _singleStepBudget = null;
-    _stepOverBlockId = null;
-    _stepOverStarted = false;
+    _stepOverEndExclusive = null;
     _program = null;
     try {
       _program = registry.compile(blocks);
@@ -802,8 +798,7 @@ class Workspace extends ChangeNotifier implements Turtle {
     _stop = false;
     _executionPaused = false;
     _singleStepBudget = null;
-    _stepOverBlockId = null;
-    _stepOverStarted = false;
+    _stepOverEndExclusive = null;
     await _execute(body, initialVariables: machine.variables);
   }
   Future<void> _execute(
@@ -838,13 +833,9 @@ class Workspace extends ChangeNotifier implements Turtle {
           if (_stop) break;
         }
         final nextPc = machine.programCounter;
-        if (_stepOverStarted &&
-            _stepOverBlockId != null &&
-            nextPc < machine.program.instructions.length &&
-            machine.program.instructions[nextPc].blockId != _stepOverBlockId) {
+        if (_stepOverEndExclusive != null && nextPc >= _stepOverEndExclusive!) {
           _executionPaused = true;
-          _stepOverBlockId = null;
-          _stepOverStarted = false;
+          _stepOverEndExclusive = null;
           notifyListeners();
           continue;
         }
@@ -864,10 +855,6 @@ class Workspace extends ChangeNotifier implements Turtle {
 
         _recordCheckpoint(machine);
         if (status == MachineStatus.paused) machine.resume();
-        if (_stepOverBlockId != null && machine.trace.length > traceLength &&
-            machine.trace.last.blockId == _stepOverBlockId) {
-          _stepOverStarted = true;
-        }
         if (_singleStepBudget != null && machine.trace.length > traceLength) {
           _singleStepBudget = _singleStepBudget! - 1;
           if (_singleStepBudget == 0) {
@@ -906,8 +893,7 @@ class Workspace extends ChangeNotifier implements Turtle {
     running = false;
     _executionPaused = false;
     _singleStepBudget = null;
-    _stepOverBlockId = null;
-    _stepOverStarted = false;
+    _stepOverEndExclusive = null;
     _executionGate = null;
     active = null;
     notifyListeners();
