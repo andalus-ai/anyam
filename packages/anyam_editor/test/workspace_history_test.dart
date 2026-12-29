@@ -229,6 +229,44 @@ void main() {
     await execution;
   });
 
+  test('variable watches follow restored checkpoints and validate names', () async {
+    workspace.blocks = [
+      Block('set-count', 'assign', const {'value': '7'}),
+      Block('move-east', 'move', const {'steps': '2'}),
+      Block('set-count-again', 'assign', const {'value': '3'}),
+    ];
+
+    expect(workspace.addVariableWatch(' count '), isTrue);
+    expect(workspace.addVariableWatch('count'), isFalse);
+    expect(workspace.addVariableWatch('not a name'), isFalse);
+    expect(workspace.addVariableWatch('1count'), isFalse);
+    expect(workspace.watchedVariables, {'count'});
+    expect(workspace.watchedValues['count'], isNull);
+
+    await workspace.run();
+    expect(workspace.watchedValues['count'], 3);
+
+    workspace.stepBack();
+    expect(workspace.watchedValues['count'], 7);
+
+    workspace.stepBack();
+    expect(workspace.watchedValues['count'], 7);
+
+    workspace.stepBack();
+    expect(workspace.watchedValues['count'], isNull);
+
+    workspace.stepForward();
+    expect(workspace.watchedValues['count'], 7);
+    workspace.stepForward();
+    expect(workspace.watchedValues['count'], 7);
+    workspace.stepForward();
+    expect(workspace.watchedValues['count'], 3);
+
+    workspace.removeVariableWatch('count');
+    expect(workspace.watchedVariables, isEmpty);
+    expect(workspace.watchedValues, isEmpty);
+  });
+
   test('a new run replaces the previous execution timeline', () async {
     workspace.blocks = [
       Block('move-east', 'move', const {'steps': '5'}),
