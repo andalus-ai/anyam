@@ -33,7 +33,34 @@ class _WorkspaceCheckpoint {
 class Workspace extends ChangeNotifier implements Turtle {
   Workspace(this.registry);
   final BlockRegistry registry;
-  List<Block> blocks = [];
+  List<Block> _blocks = [];
+
+  /// The editable program. Replacing it invalidates execution checkpoints,
+  /// because their VM program counters refer to the previous compiled program.
+  List<Block> get blocks => _blocks;
+  set blocks(List<Block> value) {
+    _blocks = value;
+    _invalidateExecutionHistory();
+  }
+
+  void _invalidateExecutionHistory() {
+    // If an edit arrives while the VM is yielding between instructions, stop
+    // the old run and prevent it from repopulating the invalidated timeline.
+    if (running) _stop = true;
+    _machine = null;
+    _program = null;
+    _history.clear();
+    _historyCursor = -1;
+    runtimeTrace.clear();
+    runtimeDiagnostic = null;
+    active = null;
+    lines.clear();
+    said.clear();
+    state.clear();
+    pos = Offset.zero;
+    heading = 0;
+    solved = false;
+  }
   final lines = <(Offset, Offset)>[];
   Offset pos = Offset.zero;
   double heading = 0;
@@ -426,6 +453,9 @@ class Workspace extends ChangeNotifier implements Turtle {
   int get historyLength => _history.length;
 
   void _recordCheckpoint(AnyamMachine machine) {
+    // An edit can invalidate the active VM while its async host loop is
+    // unwinding. Never allow that obsolete machine to recreate history.
+    if (!identical(_machine, machine)) return;
     if (_historyCursor < _history.length - 1) {
       _history.removeRange(_historyCursor + 1, _history.length);
     }
