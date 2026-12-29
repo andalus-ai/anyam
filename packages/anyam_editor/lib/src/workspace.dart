@@ -463,6 +463,11 @@ class Workspace extends ChangeNotifier implements Turtle {
   Map<String, num> get variables =>
       Map.unmodifiable(_machine?.variables ?? const <String, num>{});
 
+  /// Active nested source contexts at the current VM instruction boundary.
+  List<MachineExecutionFrame> get executionFrames =>
+      _machine?.executionFrames ?? const [];
+
+
   /// A VM checkpoint at the most recently executed instruction boundary.
   MachineSnapshot? get runtimeSnapshot => _machine?.snapshot();
 
