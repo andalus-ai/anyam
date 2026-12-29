@@ -349,6 +349,10 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
             latest: latestTrace,
             frames: ws.executionFrames,
             variables: ws.variables,
+            watchedVariables: ws.watchedVariables,
+            watchedValues: ws.watchedValues,
+            onAddWatch: ws.addVariableWatch,
+            onRemoveWatch: ws.removeVariableWatch,
             selectedIndex: ws.selectedTraceIndex,
             onSelect: ws.selectTraceEvent,
             isRunning: ws.canControlExecution,
@@ -680,6 +684,10 @@ class _ExecutionInspector extends StatelessWidget {
     required this.latest,
     required this.frames,
     required this.variables,
+    required this.watchedVariables,
+    required this.watchedValues,
+    required this.onAddWatch,
+    required this.onRemoveWatch,
     required this.selectedIndex,
     required this.onSelect,
     required this.onJumpToBlock,
@@ -693,6 +701,10 @@ class _ExecutionInspector extends StatelessWidget {
   final List<RuntimeTraceEvent> trace;
   final List<MachineExecutionFrame> frames;
   final Map<String, num> variables;
+  final Set<String> watchedVariables;
+  final Map<String, num?> watchedValues;
+  final ValueChanged<String> onAddWatch;
+  final ValueChanged<String> onRemoveWatch;
   final RuntimeDiagnostic? diagnostic;
   final RuntimeTraceEvent? latest;
   final int? selectedIndex;
@@ -802,6 +814,50 @@ class _ExecutionInspector extends StatelessWidget {
                       child: Text('${entry.key} = ${entry.value}'),
                     ),
                 ],
+              ],
+            ),
+          if (watchedVariables.isNotEmpty || frames.isNotEmpty || variables.isNotEmpty)
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(left: 8, bottom: 6),
+              dense: true,
+              title: Text('Variable watches · ${watchedVariables.length}'),
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        key: const ValueKey('variable-watch-input'),
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          hintText: 'Variable name',
+                          border: OutlineInputBorder(),
+                        ),
+                        onSubmitted: (name) {
+                          if (onAddWatch(name)) {
+                            // Clearing is handled by the field's submission action.
+                          }
+                        },
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Icon(Icons.add_circle_outline, size: 20, color: colors.primary),
+                  ],
+                ),
+                for (final name in watchedVariables.toList()..sort())
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text('$name = ${watchedValues[name]?.toString() ?? '<not set>'}'),
+                      ),
+                      IconButton(
+                        tooltip: 'Remove watch for $name',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => onRemoveWatch(name),
+                        icon: const Icon(Icons.close, size: 16),
+                      ),
+                    ],
+                  ),
               ],
             ),
           if (trace.isNotEmpty) ...[
