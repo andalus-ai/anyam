@@ -931,14 +931,3 @@ class Workspace extends ChangeNotifier implements Turtle {
     notifyListeners();
   }
 }
-).hasMatch(normalized)) {
-      return false;
-    }
-    final changed = _watchedVariables.add(normalized);
-    if (changed) notifyListeners();
-    return changed;
-  }
-
-  void removeVariableWatch(String name) {
-    if (_watchedVariables.remove(name)) notifyListeners();
-  }
