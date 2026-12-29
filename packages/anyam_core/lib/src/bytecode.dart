@@ -501,28 +501,27 @@ class AnyamMachine {
       return const [];
     }
     final spans = program.instructions[programCounter].sourceSpans;
-    return List.unmodifiable([
-      for (var depth = 0; depth < spans.length; depth++)
-        () {
-          final span = spans[depth];
-          LoopFrame? loop;
-          for (final candidate in _loopFrames) {
-            if (candidate.loopStart == span.start) {
-              loop = candidate;
-              break;
-            }
-          }
-          return MachineExecutionFrame(
-            blockId: span.blockId,
-            kind: loop == null ? 'statement' : 'loop',
-            depth: depth,
-            start: span.start,
-            endExclusive: span.endExclusive,
-            iteration: loop == null ? null : loop.total - loop.remaining + 1,
-            totalIterations: loop?.total,
-          );
-        }(),
-    ]);
+    final frames = <MachineExecutionFrame>[];
+    for (var depth = 0; depth < spans.length; depth++) {
+      final span = spans[depth];
+      LoopFrame? loop;
+      for (final candidate in _loopFrames) {
+        if (candidate.loopStart == span.start) {
+          loop = candidate;
+          break;
+        }
+      }
+      frames.add(MachineExecutionFrame(
+        blockId: span.blockId,
+        kind: loop == null ? 'statement' : 'loop',
+        depth: depth,
+        start: span.start,
+        endExclusive: span.endExclusive,
+        iteration: loop == null ? null : loop.total - loop.remaining + 1,
+        totalIterations: loop?.total,
+      ));
+    }
+    return List.unmodifiable(frames);
   }
 
   num _eval(Expr expression) => switch (expression) {
