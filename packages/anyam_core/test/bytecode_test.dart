@@ -168,6 +168,52 @@ void main() {
   });
 
 
+  group('VM execution context', () {
+    test('exposes nested source frames, loop progress, and live variables', () {
+      final program = BytecodeCompiler().compile([
+        Repeat('outer-loop', NumLit(2), [
+          Assign('counter', 'count', NumLit(1), add: true),
+          If(
+            'nested-if',
+            Compare(VarRef('count'), '<', NumLit(3)),
+            [Move('nested-move', NumLit(4))],
+            [],
+          ),
+        ]),
+      ]);
+      final machine = AnyamMachine(program, RecordingTurtle());
+
+      machine.step(); // enter repeat; next PC is the assignment
+      expect(machine.executionFrames.map((frame) => frame.blockId), [
+        'outer-loop',
+        'counter',
+      ]);
+      expect(machine.executionFrames.first.kind, 'loop');
+      expect(machine.executionFrames.first.iteration, 1);
+      expect(machine.executionFrames.first.totalIterations, 2);
+
+      machine.step(); // assign count
+      expect(machine.variables['count'], 1);
+      expect(machine.executionFrames.map((frame) => frame.blockId), [
+        'outer-loop',
+        'nested-if',
+      ]);
+
+      machine.step(); // evaluate if; next PC is nested move
+      expect(machine.executionFrames.map((frame) => frame.blockId), [
+        'outer-loop',
+        'nested-if',
+        'nested-move',
+      ]);
+
+      machine.step(); // nested move
+      machine.step(); // loopNext; advance to iteration two
+      expect(machine.executionFrames.first.blockId, 'outer-loop');
+      expect(machine.executionFrames.first.iteration, 2);
+      expect(machine.executionFrames.last.blockId, 'counter');
+    });
+  });
+
   group('BytecodeProgram immutability', () {
     test('freezes instruction arguments when creating a program', () {
       final arguments = <String, Expr>{'value': NumLit(7)};

@@ -25,7 +25,9 @@ malformed jump/loop structures are rejected before the machine runs.
 ## Machine execution
 
 `AnyamMachine` owns the program counter, numeric variable store, loop-frame
-stack, trace, step count, status, and structured diagnostic.
+stack, trace, step count, status, and structured diagnostic. Its derived
+`executionFrames` view maps the next instruction back to nested source spans
+and enriches active repeat blocks with the current iteration and total.
 
 - `step()` executes at most one bytecode instruction and yields in
   `MachineStatus.paused`.
@@ -56,6 +58,10 @@ instruction boundary. Each checkpoint contains:
 
 The editor exposes Back/Forward navigation over a bounded history of at most
 250 checkpoints, plus pause, resume, Step Into, and source-span-aware Step Over.
+The execution inspector also shows the active nested source stack, repeat
+iteration progress, and the current numeric variable store. These frames are
+source-context frames, not function-call frames: the current language has no
+user-defined function calls.
 Restoring a checkpoint restores VM and captured workspace state without
 re-executing the program. Starting a new run clears the previous
 execution history. Click event handlers execute as a new VM run initialized

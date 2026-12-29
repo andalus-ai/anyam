@@ -347,6 +347,8 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
             trace: ws.runtimeTrace,
             diagnostic: ws.runtimeDiagnostic,
             latest: latestTrace,
+            frames: ws.executionFrames,
+            variables: ws.variables,
             selectedIndex: ws.selectedTraceIndex,
             onSelect: ws.selectTraceEvent,
             isRunning: ws.canControlExecution,
@@ -672,8 +674,25 @@ class _CanvasMinimapPainter extends CustomPainter {
 
 
 class _ExecutionInspector extends StatelessWidget {
-  const _ExecutionInspector({required this.trace, required this.diagnostic, required this.latest, required this.selectedIndex, required this.onSelect, required this.onJumpToBlock, required this.isRunning, required this.isPaused, required this.onPause, required this.onResume, required this.onStepInto, required this.onStepOver});
+  const _ExecutionInspector({
+    required this.trace,
+    required this.diagnostic,
+    required this.latest,
+    required this.frames,
+    required this.variables,
+    required this.selectedIndex,
+    required this.onSelect,
+    required this.onJumpToBlock,
+    required this.isRunning,
+    required this.isPaused,
+    required this.onPause,
+    required this.onResume,
+    required this.onStepInto,
+    required this.onStepOver,
+  });
   final List<RuntimeTraceEvent> trace;
+  final List<MachineExecutionFrame> frames;
+  final Map<String, num> variables;
   final RuntimeDiagnostic? diagnostic;
   final RuntimeTraceEvent? latest;
   final int? selectedIndex;
@@ -740,6 +759,51 @@ class _ExecutionInspector extends StatelessWidget {
                 ),
             ],
           ),
+          if (frames.isNotEmpty || variables.isNotEmpty)
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(left: 8, bottom: 6),
+              dense: true,
+              title: Text('Execution context · ${frames.length} frames · ${variables.length} variables'),
+              children: [
+                if (frames.isNotEmpty)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text('Source stack', style: TextStyle(fontWeight: FontWeight.w600)),
+                        for (final frame in frames)
+                          Padding(
+                            padding: EdgeInsets.only(left: frame.depth * 12.0, top: 2),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(frame.kind == 'loop' ? Icons.repeat : Icons.account_tree_outlined, size: 14),
+                                const SizedBox(width: 5),
+                                Text(frame.blockId),
+                                if (frame.kind == 'loop')
+                                  Text(' · iteration ${frame.iteration}/${frame.totalIterations}'),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                if (variables.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  const Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text('Variables', style: TextStyle(fontWeight: FontWeight.w600)),
+                  ),
+                  for (final entry in (variables.entries.toList()..sort((a, b) => a.key.compareTo(b.key))))
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Text('${entry.key} = ${entry.value}'),
+                    ),
+                ],
+              ],
+            ),
           if (trace.isNotEmpty) ...[
             const SizedBox(height: 6),
             SizedBox(
