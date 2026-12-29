@@ -55,8 +55,9 @@ instruction boundary. Each checkpoint contains:
 - The turtle state map used by built-in operations.
 
 The editor exposes Back/Forward navigation over a bounded history of at most
-250 checkpoints, plus pause, resume, Step Into, and source-span-aware Step Over. Restoring a checkpoint restores VM and captured workspace
-state without re-executing the program. Starting a new run clears the previous
+250 checkpoints, plus pause, resume, Step Into, and source-span-aware Step Over.
+Restoring a checkpoint restores VM and captured workspace state without
+re-executing the program. Starting a new run clears the previous
 execution history. Click event handlers execute as a new VM run initialized
 with the current variable values.
 
