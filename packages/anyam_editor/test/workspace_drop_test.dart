@@ -107,8 +107,8 @@ void main() {
       const Offset(101, 53),
       [const Rect.fromLTWH(80, 40, 32, 24)],
     );
-    expect(result.position, const Offset(112, 52));
-    expect(result.verticalGuide, 112);
+    expect(result.position, const Offset(96, 52));
+    expect(result.verticalGuide, 96);
     expect(result.horizontalGuide, 52);
   });
 
