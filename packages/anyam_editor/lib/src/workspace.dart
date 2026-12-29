@@ -446,10 +446,8 @@ class Workspace extends ChangeNotifier implements Turtle {
     state
       ..clear()
       ..addAll(checkpoint.state);
-    runtimeTrace
-      ..clear()
-      ..addAll(checkpoint.machine.trace.map((event) =>
-          RuntimeTraceEvent(step: event.step, blockId: event.blockId, instructionIndex: event.pc, op: event.op)));
+    // Keep the complete visit list visible while the selected checkpoint moves
+    // backward and forward through it.
     final vmDiagnostic = checkpoint.machine.diagnostic;
     runtimeDiagnostic = vmDiagnostic == null
         ? null
