@@ -46,6 +46,47 @@ Matrix4 canvasFitTransform(Size viewport, {Size scene = _canvasSize}) {
 bool marqueeIntersectsBlockBounds(Rect selection, Rect blockBounds) =>
     selection.overlaps(blockBounds);
 
+class CanvasSnapResult {
+  const CanvasSnapResult(this.position, {this.verticalGuide, this.horizontalGuide});
+  final Offset position;
+  final double? verticalGuide;
+  final double? horizontalGuide;
+}
+
+/// Snap a dragged anchor to nearby block edges or centers.
+CanvasSnapResult snapCanvasPosition(
+  Offset position,
+  Iterable<Rect> peers, {
+  double threshold = 8,
+}) {
+  var x = position.dx;
+  var y = position.dy;
+  double? verticalGuide;
+  double? horizontalGuide;
+  var bestX = threshold + 0.001;
+  var bestY = threshold + 0.001;
+  for (final rect in peers) {
+    for (final candidate in [rect.left, rect.center.dx, rect.right]) {
+      final distance = (position.dx - candidate).abs();
+      if (distance <= threshold && distance < bestX) {
+        bestX = distance;
+        x = candidate;
+        verticalGuide = candidate;
+      }
+    }
+    for (final candidate in [rect.top, rect.center.dy, rect.bottom]) {
+      final distance = (position.dy - candidate).abs();
+      if (distance <= threshold && distance < bestY) {
+        bestY = distance;
+        y = candidate;
+        horizontalGuide = candidate;
+      }
+    }
+  }
+  return CanvasSnapResult(Offset(max(0, x), max(0, y)),
+      verticalGuide: verticalGuide, horizontalGuide: horizontalGuide);
+}
+
 /// Free canvas: drop anywhere, or onto a gap to snap into the script.
 class EditorPanel extends ConsumerStatefulWidget {
   const EditorPanel({super.key});
@@ -64,6 +105,7 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
   bool _marqueeMode = false;
   Offset? _marqueeStart;
   Offset? _marqueeCurrent;
+  CanvasSnapResult? _dragSnap;
 
   Rect? get _marqueeRect => _marqueeStart == null || _marqueeCurrent == null
       ? null
@@ -123,6 +165,29 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
           ..add(id);
       }
     });
+  }
+
+  void _updateDragSnap(Workspace ws, DragTargetDetails<Block> details) {
+    final viewport = _viewportKey.currentContext?.findRenderObject();
+    final canvas = _canvasKey.currentContext?.findRenderObject();
+    if (viewport is! RenderBox || canvas is! RenderBox || !canvas.hasSize) return;
+    final viewportPoint = viewport.globalToLocal(details.offset);
+    final pointer = canvasScenePosition(_transformation, viewportPoint);
+    final peers = <Rect>[];
+    for (final block in ws.blocks.where((b) => b.at != null && b.id != details.data.id)) {
+      final object = _blockKeys[block.id]?.currentContext?.findRenderObject();
+      if (object is! RenderBox || !object.hasSize) continue;
+      final topLeft = canvas.globalToLocal(object.localToGlobal(Offset.zero));
+      final bottomRight = canvas.globalToLocal(
+        object.localToGlobal(Offset(object.size.width, object.size.height)),
+      );
+      peers.add(Rect.fromPoints(topLeft, bottomRight));
+    }
+    final next = snapCanvasPosition(pointer, peers);
+    if (_dragSnap?.position == next.position &&
+        _dragSnap?.verticalGuide == next.verticalGuide &&
+        _dragSnap?.horizontalGuide == next.horizontalGuide) return;
+    setState(() => _dragSnap = next);
   }
 
   void _nudgeSelection(Workspace ws, double dx, double dy) {
@@ -277,6 +342,8 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
                     panEnabled: !_marqueeMode,
                     scaleEnabled: true,
                     child: DragTarget<Block>(
+                      onMove: (details) => _updateDragSnap(ws, details),
+                      onLeave: (_) => setState(() => _dragSnap = null),
                       onAcceptWithDetails: (details) {
                         final viewport =
                             _viewportKey.currentContext!.findRenderObject()!
@@ -287,10 +354,11 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
                           _transformation,
                           viewportPoint,
                         );
-                        final target = Offset(
+                        final target = _dragSnap?.position ?? Offset(
                           max(0, snapCanvasCoordinate(scenePoint.dx)),
                           max(0, snapCanvasCoordinate(scenePoint.dy)),
                         );
+                        setState(() => _dragSnap = null);
                         ws.floatSelected(
                           details.data,
                           target.dx,
@@ -305,6 +373,13 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
                           height: _canvasSize.height,
                           key: _canvasKey,
                           child: Stack(children: [
+                            Positioned.fill(
+                              child: IgnorePointer(
+                                child: CustomPaint(
+                                  painter: _SnapGuidePainter(_dragSnap),
+                                ),
+                              ),
+                            ),
                             Positioned.fill(
                               child: GestureDetector(
                                 behavior: HitTestBehavior.opaque,
@@ -402,6 +477,32 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
       ),
     );
   }
+}
+
+class _SnapGuidePainter extends CustomPainter {
+  const _SnapGuidePainter(this.snap);
+  final CanvasSnapResult? snap;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final result = snap;
+    if (result == null) return;
+    final paint = Paint()
+      ..color = const Color(0xFFE6A23C)
+      ..strokeWidth = 1.25;
+    if (result.verticalGuide case final x?) {
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), paint);
+    }
+    if (result.horizontalGuide case final y?) {
+      canvas.drawLine(Offset(0, y), Offset(size.width, y), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _SnapGuidePainter oldDelegate) =>
+      oldDelegate.snap?.position != snap?.position ||
+      oldDelegate.snap?.verticalGuide != snap?.verticalGuide ||
+      oldDelegate.snap?.horizontalGuide != snap?.horizontalGuide;
 }
 
 class _MarqueePainter extends CustomPainter {
