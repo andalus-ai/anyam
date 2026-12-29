@@ -8,8 +8,11 @@ and parity testing.
 ## Compilation and instruction set
 
 `BytecodeCompiler` lowers typed statement IR into a flat, deterministic
-instruction stream. Every instruction retains its source `blockId`. The
-instruction set covers:
+instruction stream. Every instruction retains its source `blockId` and an
+ordered path of enclosing source spans. A span is a half-open bytecode range
+(`[start, endExclusive)`) for one source statement, so structured statements
+include their generated branches, loop controls, and nested bodies. The span
+metadata participates in the program signature. The instruction set covers:
 
 - Move, turn, variable assignment/change, and registered custom operations.
 - Conditional branches using explicit conditional and unconditional jumps.
@@ -30,9 +33,11 @@ stack, trace, step count, status, and structured diagnostic.
   counter.
 - `run()` is a synchronous convenience for non-UI hosts.
 - The default instruction limit is 5,000 and can be configured by the host.
-- A bytecode instruction, not necessarily a source block, is the unit of
-  stepping. A conditional or loop block may therefore visit multiple
-  instructions carrying the same source block ID.
+- A bytecode instruction is the unit of `step()`. The editor's Step Into
+  executes one instruction. Step Over uses the innermost source span at the
+  current program counter and continues until execution leaves that span.
+  This means a conditional or counted loop is stepped as one source statement,
+  including nested body instructions and repeated loop iterations.
 
 ## Interactive editor host
 
@@ -50,7 +55,7 @@ instruction boundary. Each checkpoint contains:
 - The turtle state map used by built-in operations.
 
 The editor exposes Back/Forward navigation over a bounded history of at most
-250 checkpoints. Restoring a checkpoint restores VM and captured workspace
+250 checkpoints, plus pause, resume, Step Into, and source-span-aware Step Over. Restoring a checkpoint restores VM and captured workspace
 state without re-executing the program. Starting a new run clears the previous
 execution history. Click event handlers execute as a new VM run initialized
 with the current variable values.
