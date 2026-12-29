@@ -703,7 +703,7 @@ class _ExecutionInspector extends StatelessWidget {
   final Map<String, num> variables;
   final Set<String> watchedVariables;
   final Map<String, num?> watchedValues;
-  final ValueChanged<String> onAddWatch;
+  final bool Function(String) onAddWatch;
   final ValueChanged<String> onRemoveWatch;
   final RuntimeDiagnostic? diagnostic;
   final RuntimeTraceEvent? latest;
@@ -823,27 +823,15 @@ class _ExecutionInspector extends StatelessWidget {
               dense: true,
               title: Text('Variable watches · ${watchedVariables.length}'),
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
+                TextField(
                         key: const ValueKey('variable-watch-input'),
                         decoration: const InputDecoration(
                           isDense: true,
                           hintText: 'Variable name',
                           border: OutlineInputBorder(),
                         ),
-                        onSubmitted: (name) {
-                          if (onAddWatch(name)) {
-                            // Clearing is handled by the field's submission action.
-                          }
-                        },
+                        onSubmitted: onAddWatch,
                       ),
-                    ),
-                    const SizedBox(width: 6),
-                    Icon(Icons.add_circle_outline, size: 20, color: colors.primary),
-                  ],
-                ),
                 for (final name in watchedVariables.toList()..sort())
                   Row(
                     children: [
