@@ -62,6 +62,14 @@ The execution inspector also shows the active nested source stack, repeat
 iteration progress, and the current numeric variable store. These frames are
 source-context frames, not function-call frames: the current language has no
 user-defined function calls.
+Variable watches can be added by identifier in the inspector. The selected
+watch list belongs to the workspace, while each displayed value is read from
+the currently restored VM checkpoint. Selecting an earlier trace event or
+stepping Back/Forward therefore updates watched values (including showing
+`<not set>` before a variable is initialized) without changing the watch list
+or re-executing instructions. Watch expressions are intentionally limited to
+variable names; expression evaluation and change-delta timelines are separate
+future capabilities.
 Restoring a checkpoint restores VM and captured workspace state without
 re-executing the program. Starting a new run clears the previous
 execution history. Click event handlers execute as a new VM run initialized
