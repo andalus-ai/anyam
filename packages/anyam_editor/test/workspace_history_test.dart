@@ -36,6 +36,20 @@ BlockDef _assignDef() => BlockDef(
       ),
     );
 
+BlockDef _repeatDef() => BlockDef(
+      'repeat',
+      'Repeat {count}',
+      'cavity',
+      0xFF000000,
+      const {'count': '3'},
+      (block, scope) => Repeat(
+        block.id,
+        scope.expr(block.values['count']!),
+        scope.lower(block.slots['body']!),
+      ),
+      slots: const ['body'],
+    );
+
 void main() {
   late Workspace workspace;
 
@@ -43,7 +57,8 @@ void main() {
     final registry = BlockRegistry()
       ..register(_moveDef())
       ..register(_turnDef())
-      ..register(_assignDef());
+      ..register(_assignDef())
+      ..register(_repeatDef());
     workspace = Workspace(registry);
   });
 
