@@ -273,6 +273,7 @@ void main() {
       Block('turn-at-breakpoint', 'turn', const {'degrees': '90'}),
     ];
 
+    expect(workspace.addSourceBreakpoint('missing-block'), isFalse);
     expect(workspace.addSourceBreakpoint('turn-at-breakpoint'), isTrue);
     expect(workspace.addSourceBreakpoint('turn-at-breakpoint'), isFalse);
     expect(workspace.sourceBreakpoints.single.enabled, isTrue);
@@ -300,6 +301,12 @@ void main() {
     expect(workspace.heading, 90);
 
     workspace.removeSourceBreakpoint('turn-at-breakpoint');
+    expect(workspace.sourceBreakpoints, isEmpty);
+
+    workspace.addSourceBreakpoint('move-before-breakpoint');
+    workspace.blocks = [
+      Block('replacement-block', 'move', const {'steps': '2'}),
+    ];
     expect(workspace.sourceBreakpoints, isEmpty);
   });
 
