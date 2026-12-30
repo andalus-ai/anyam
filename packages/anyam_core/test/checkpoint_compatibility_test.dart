@@ -138,7 +138,7 @@ void main() {
           CheckpointCompatibilityReason.executedPrefixChanged);
     });
 
-    test('rejects changed active loop structure', () {
+    test('rejects an edited loop instruction already in the prefix', () {
       final oldProgram = compiler.compile([
         Repeat('loop', NumLit(2), [Move('inside', NumLit(1))]),
       ]);
@@ -156,6 +156,41 @@ void main() {
       expect(result.isCompatible, isFalse);
       expect(result.reason,
           CheckpointCompatibilityReason.executedPrefixChanged);
+    });
+
+    test('rejects an active loop frame with no stable target mapping', () {
+      final oldProgram = compiler.compile([
+        Repeat('loop', NumLit(2), [Move('inside', NumLit(1))]),
+      ]);
+      final machine = AnyamMachine(oldProgram, _NoopTurtle())..step();
+      final original = machine.snapshot();
+      final malformed = MachineSnapshot(
+        programSignature: original.programSignature,
+        programCounter: original.programCounter,
+        variables: original.variables,
+        loopFrames: [
+          LoopFrame(
+            loopStart: 99,
+            remaining: 2,
+            total: 2,
+            blockId: 'loop',
+          ),
+        ],
+        status: original.status,
+        stepsExecuted: original.stepsExecuted,
+        trace: original.trace,
+        diagnostic: original.diagnostic,
+      );
+
+      final result = analyzer.analyze(
+        oldProgram: oldProgram,
+        newProgram: oldProgram,
+        snapshot: malformed,
+      );
+
+      expect(result.isCompatible, isFalse);
+      expect(result.reason,
+          CheckpointCompatibilityReason.activeLoopStructureChanged);
     });
 
     test('rejects a snapshot that belongs to another old program', () {
@@ -180,7 +215,11 @@ void main() {
         Custom('custom', 'example.old', {'value': NumLit(1)}),
         Move('after', NumLit(2)),
       ]);
-      final machine = AnyamMachine(oldProgram, _NoopTurtle())..step();
+      final machine = AnyamMachine(
+        oldProgram,
+        _NoopTurtle(),
+        ops: {'example.old': Op((_, __) {}, const {})},
+      )..step();
       final newProgram = compiler.compile([
         Custom('custom', 'example.new', {'value': NumLit(1)}),
         Move('after', NumLit(2)),
