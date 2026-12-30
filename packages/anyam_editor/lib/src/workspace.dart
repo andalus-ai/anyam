@@ -660,6 +660,8 @@ class Workspace extends ChangeNotifier implements Turtle {
     }
     return false;
   }
+  final _watchedVariables = <String>{};
+
   /// Variable names selected for inspection, independent of timeline position.
   Set<String> get watchedVariables => Set.unmodifiable(_watchedVariables);
 
