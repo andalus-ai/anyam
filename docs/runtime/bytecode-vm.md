@@ -127,3 +127,20 @@ machine.restore(checkpoint);
 - The editor's 250-entry history is a bounded inspection/rewind window, not an
   unlimited event log.
 - External extension effects are not automatically captured or reversed.
+
+
+### Conditional variable breakpoints
+
+The editor can pause live execution when a numeric variable changes to a value
+that satisfies a conditional breakpoint. Enter a comparison such as
+`count >= 10`, `score == 100`, or `remaining != 0` in the debugger's
+Conditional breakpoints section. Supported operators are `==`, `!=`, `<`,
+`<=`, `>`, and `>=`; targets may be integer or decimal values, including
+negative values.
+
+Conditions are parsed as a variable identifier, comparison operator, and
+numeric literal. They do not evaluate arbitrary expressions or code. A
+breakpoint is checked only when its variable changes, so an unchanged value
+does not repeatedly pause execution. Breakpoints remain configured while
+moving through the current workspace's execution history and can be removed
+from the inspector.
