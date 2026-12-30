@@ -11,11 +11,48 @@ abstract interface class Turtle {
   Map<String, Object> get state; // e.g. pen, for extensions
 }
 
-/// What a new instruction does, live and in each exported language.
+/// Observable effects an extension operation may perform at runtime.
+enum OpEffect {
+  /// No declared contract. Such operations are never checkpoint-compatible.
+  unknown,
+
+  /// Deterministic computation with no host or external side effects.
+  pure,
+
+  /// Mutates host state that is not yet covered by a snapshot participant API.
+  workspaceState,
+
+  /// Performs effects outside the workspace snapshot boundary.
+  external,
+}
+
+/// Runtime and generator implementation for one custom operation.
+///
+/// [semanticVersion] is an author-maintained compatibility identity. Bump it
+/// whenever the operation's runtime meaning changes. A version alone is not
+/// sufficient: checkpoint reuse additionally requires an explicit pure,
+/// deterministic effect declaration.
 class Op {
-  const Op(this.run, this.templates);
+  const Op(
+    this.run,
+    this.templates, {
+    this.semanticVersion,
+    this.effect = OpEffect.unknown,
+    this.deterministic = false,
+  });
+
   final void Function(Turtle, Map<String, num>) run;
   final Map<String, String> templates;
+  final String? semanticVersion;
+  final OpEffect effect;
+  final bool deterministic;
+
+  /// Whether this operation has enough metadata for safe checkpoint reuse.
+  bool get checkpointCompatible =>
+      effect == OpEffect.pure &&
+      deterministic &&
+      semanticVersion != null &&
+      semanticVersion!.trim().isNotEmpty;
 }
 
 class Block {
