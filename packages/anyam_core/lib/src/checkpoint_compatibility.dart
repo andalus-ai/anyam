@@ -112,20 +112,27 @@ class CheckpointCompatibilityAnalyzer {
 
     final loopMapping = <int, int>{};
     final seenLoops = <int>{};
+    var previousLoopEnd = oldProgram.instructions.length;
     for (final frame in snapshot.loopFrames) {
       final start = frame.loopStart;
       if (!seenLoops.add(start) ||
           start < 0 ||
+          start >= pc ||
+          frame.total <= 0 ||
+          frame.remaining <= 0 ||
+          frame.remaining > frame.total ||
           start >= oldProgram.instructions.length ||
           start >= newProgram.instructions.length ||
           oldProgram.instructions[start].op != BytecodeOp.loopEnter ||
           newProgram.instructions[start].op != BytecodeOp.loopEnter ||
           oldProgram.instructions[start].semanticFingerprint !=
-              newProgram.instructions[start].semanticFingerprint) {
+              newProgram.instructions[start].semanticFingerprint ||
+          oldProgram.instructions[start].jumpTarget! > previousLoopEnd) {
         return CheckpointCompatibility.incompatible(
           CheckpointCompatibilityReason.activeLoopStructureChanged,
         );
       }
+      previousLoopEnd = oldProgram.instructions[start].jumpTarget!;
       loopMapping[start] = start;
     }
 
