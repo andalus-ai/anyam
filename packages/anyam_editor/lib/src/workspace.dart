@@ -38,7 +38,7 @@ class Workspace extends ChangeNotifier implements Turtle {
 
   /// The editable program. The returned view cannot be mutated in place;
   /// callers must replace the program through the setter so execution history
-  /// is invalidated whenever the source changes.
+  /// can be checked and either safely rebased or invalidated on source changes.
   List<Block> get blocks => List.unmodifiable(_blocks);
   set blocks(List<Block> value) {
     final next = List<Block>.of(value);
