@@ -158,6 +158,34 @@ void main() {
           CheckpointCompatibilityReason.executedPrefixChanged);
     });
 
+    test('rejects a checkpoint missing its active loop frame', () {
+      final oldProgram = compiler.compile([
+        Repeat('loop', NumLit(2), [Move('inside', NumLit(1))]),
+      ]);
+      final machine = AnyamMachine(oldProgram, _NoopTurtle())..step();
+      final original = machine.snapshot();
+      final missingFrame = MachineSnapshot(
+        programSignature: original.programSignature,
+        programCounter: original.programCounter,
+        variables: original.variables,
+        loopFrames: const [],
+        status: original.status,
+        stepsExecuted: original.stepsExecuted,
+        trace: original.trace,
+        diagnostic: original.diagnostic,
+      );
+
+      final result = analyzer.analyze(
+        oldProgram: oldProgram,
+        newProgram: oldProgram,
+        snapshot: missingFrame,
+      );
+
+      expect(result.isCompatible, isFalse);
+      expect(result.reason,
+          CheckpointCompatibilityReason.activeLoopStructureChanged);
+    });
+
     test('rejects an active loop frame with no stable target mapping', () {
       final oldProgram = compiler.compile([
         Repeat('loop', NumLit(2), [Move('inside', NumLit(1))]),
