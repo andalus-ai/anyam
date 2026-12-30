@@ -93,14 +93,14 @@ class CheckpointCompatibilityAnalyzer {
           _snapshot: snapshot,
         );
 
-    if (snapshot.status == MachineStatus.failed) {
-      return incompatible(CheckpointCompatibilityReason.snapshotNotResumable);
-    }
-
     if (snapshot.programSignature != oldProgram.signature) {
       return incompatible(
         CheckpointCompatibilityReason.snapshotDoesNotBelongToOldProgram,
       );
+    }
+
+    if (snapshot.status == MachineStatus.failed) {
+      return incompatible(CheckpointCompatibilityReason.snapshotNotResumable);
     }
 
     final pc = snapshot.programCounter;
