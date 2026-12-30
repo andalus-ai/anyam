@@ -69,9 +69,10 @@ class CheckpointCompatibility {
 ///
 /// The executed prefix must be semantically identical at the same PCs. This
 /// rejects insertions, removals, and control-flow changes before the checkpoint
-/// rather than attempting heuristic alignment. Custom operations are rejected
-/// in the preserved prefix because the current extension API has no stable
-/// effect/version contract.
+/// rather than attempting heuristic alignment. Custom operations are accepted
+/// only when both program revisions resolve the operation to the same explicit,
+/// deterministic, pure semantic version. Unknown and side-effecting operations
+/// remain incompatible.
 class CheckpointCompatibilityAnalyzer {
   const CheckpointCompatibilityAnalyzer();
 
@@ -79,6 +80,8 @@ class CheckpointCompatibilityAnalyzer {
     required BytecodeProgram oldProgram,
     required BytecodeProgram newProgram,
     required MachineSnapshot snapshot,
+    Map<String, Op> oldOperations = const {},
+    Map<String, Op> newOperations = const {},
   }) {
     CheckpointCompatibility incompatible(
       CheckpointCompatibilityReason reason,
@@ -92,6 +95,22 @@ class CheckpointCompatibilityAnalyzer {
           _newProgramSignature: newProgram.signature,
           _snapshot: snapshot,
         );
+
+    bool customOperationCompatible(BytecodeInstruction instruction) {
+      final name = instruction.name;
+      if (name == null) return false;
+      final oldOperation = oldOperations[name];
+      final newOperation = newOperations[name];
+      if (oldOperation == null ||
+          newOperation == null ||
+          !oldOperation.checkpointCompatible ||
+          !newOperation.checkpointCompatible) {
+        return false;
+      }
+      return oldOperation.semanticVersion == newOperation.semanticVersion &&
+          oldOperation.effect == newOperation.effect &&
+          oldOperation.deterministic == newOperation.deterministic;
+    }
 
     if (snapshot.programSignature != oldProgram.signature) {
       return incompatible(
@@ -119,7 +138,8 @@ class CheckpointCompatibilityAnalyzer {
           CheckpointCompatibilityReason.executedPrefixChanged,
         );
       }
-      if (oldInstruction.op == BytecodeOp.custom) {
+      if (oldInstruction.op == BytecodeOp.custom &&
+          !customOperationCompatible(oldInstruction)) {
         return incompatible(
           CheckpointCompatibilityReason.customOperationSemanticsUnknown,
         );
@@ -173,7 +193,8 @@ class CheckpointCompatibilityAnalyzer {
           CheckpointCompatibilityReason.executedPrefixChanged,
         );
       }
-      if (oldInstruction.op == BytecodeOp.custom) {
+      if (oldInstruction.op == BytecodeOp.custom &&
+          !customOperationCompatible(oldInstruction)) {
         return incompatible(
           CheckpointCompatibilityReason.customOperationSemanticsUnknown,
         );
@@ -203,7 +224,8 @@ class CheckpointCompatibilityAnalyzer {
             CheckpointCompatibilityReason.activeLoopStructureChanged,
           );
         }
-        if (oldProgram.instructions[index].op == BytecodeOp.custom) {
+        if (oldProgram.instructions[index].op == BytecodeOp.custom &&
+            !customOperationCompatible(oldProgram.instructions[index])) {
           return incompatible(
             CheckpointCompatibilityReason.customOperationSemanticsUnknown,
           );
