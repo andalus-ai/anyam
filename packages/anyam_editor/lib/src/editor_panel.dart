@@ -349,6 +349,17 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
             latest: latestTrace,
             frames: ws.executionFrames,
             variables: ws.variables,
+            watchedVariables: ws.watchedVariables,
+            watchedValues: ws.watchedValues,
+            variableChanges: ws.currentVariableChanges,
+            variableBreakpoints: ws.variableBreakpoints,
+            sourceBreakpoints: ws.sourceBreakpoints,
+            onSetSourceBreakpointEnabled: ws.setSourceBreakpointEnabled,
+            onRemoveSourceBreakpoint: ws.removeSourceBreakpoint,
+            onAddBreakpoint: ws.addVariableBreakpoint,
+            onRemoveBreakpoint: ws.removeVariableBreakpoint,
+            onAddWatch: ws.addVariableWatch,
+            onRemoveWatch: ws.removeVariableWatch,
             selectedIndex: ws.selectedTraceIndex,
             onSelect: ws.selectTraceEvent,
             isRunning: ws.canControlExecution,
@@ -466,19 +477,63 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
                                       child: GestureDetector(
                                     behavior: HitTestBehavior.translucent,
                                     onTap: () => _selectBlock(b.id),
-                                    child: Container(
-                                      decoration: _selectedBlockIds.contains(b.id)
-                                          ? BoxDecoration(
-                                              border: Border.all(
-                                                color: Theme.of(context).colorScheme.secondary,
-                                                width: 2,
+                                    child: Stack(
+                                      clipBehavior: Clip.none,
+                                      children: [
+                                        Container(
+                                          decoration: _selectedBlockIds.contains(b.id)
+                                              ? BoxDecoration(
+                                                  border: Border.all(
+                                                    color: Theme.of(context).colorScheme.secondary,
+                                                    width: 2,
+                                                  ),
+                                                  borderRadius: BorderRadius.circular(6),
+                                                )
+                                              : null,
+                                          child: b.type == stackType
+                                              ? LooseStack(b)
+                                              : BlockView(b),
+                                        ),
+                                        Positioned(
+                                          top: -12,
+                                          right: -12,
+                                          child: Material(
+                                            color: Colors.transparent,
+                                            child: IconButton(
+                                              tooltip: ws.isSourceBreakpointEnabled(b.id)
+                                                  ? 'Disable breakpoint on ${b.id}'
+                                                  : ws.hasSourceBreakpoint(b.id)
+                                                      ? 'Enable breakpoint on ${b.id}'
+                                                      : 'Add breakpoint on ${b.id}',
+                                              visualDensity: VisualDensity.compact,
+                                              constraints: const BoxConstraints(
+                                                minWidth: 30,
+                                                minHeight: 30,
                                               ),
-                                              borderRadius: BorderRadius.circular(6),
-                                            )
-                                          : null,
-                                      child: b.type == stackType
-                                          ? LooseStack(b)
-                                          : BlockView(b),
+                                              padding: EdgeInsets.zero,
+                                              onPressed: () {
+                                                if (ws.hasSourceBreakpoint(b.id)) {
+                                                  ws.setSourceBreakpointEnabled(
+                                                    b.id,
+                                                    !ws.isSourceBreakpointEnabled(b.id),
+                                                  );
+                                                } else {
+                                                  ws.addSourceBreakpoint(b.id);
+                                                }
+                                              },
+                                              icon: Icon(
+                                                Icons.circle,
+                                                size: 14,
+                                                color: ws.isSourceBreakpointEnabled(b.id)
+                                                    ? Theme.of(context).colorScheme.error
+                                                    : ws.hasSourceBreakpoint(b.id)
+                                                        ? Theme.of(context).colorScheme.outline
+                                                        : Theme.of(context).colorScheme.outlineVariant,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                       ),
                                     );
@@ -680,6 +735,17 @@ class _ExecutionInspector extends StatelessWidget {
     required this.latest,
     required this.frames,
     required this.variables,
+    required this.watchedVariables,
+    required this.watchedValues,
+    required this.variableChanges,
+    required this.variableBreakpoints,
+    required this.sourceBreakpoints,
+    required this.onSetSourceBreakpointEnabled,
+    required this.onRemoveSourceBreakpoint,
+    required this.onAddBreakpoint,
+    required this.onRemoveBreakpoint,
+    required this.onAddWatch,
+    required this.onRemoveWatch,
     required this.selectedIndex,
     required this.onSelect,
     required this.onJumpToBlock,
@@ -693,6 +759,17 @@ class _ExecutionInspector extends StatelessWidget {
   final List<RuntimeTraceEvent> trace;
   final List<MachineExecutionFrame> frames;
   final Map<String, num> variables;
+  final Set<String> watchedVariables;
+  final Map<String, num?> watchedValues;
+  final List<VariableChange> variableChanges;
+  final List<VariableBreakpoint> variableBreakpoints;
+  final List<SourceBreakpoint> sourceBreakpoints;
+  final void Function(String, bool) onSetSourceBreakpointEnabled;
+  final ValueChanged<String> onRemoveSourceBreakpoint;
+  final bool Function(String) onAddBreakpoint;
+  final ValueChanged<String> onRemoveBreakpoint;
+  final bool Function(String) onAddWatch;
+  final ValueChanged<String> onRemoveWatch;
   final RuntimeDiagnostic? diagnostic;
   final RuntimeTraceEvent? latest;
   final int? selectedIndex;
@@ -803,6 +880,119 @@ class _ExecutionInspector extends StatelessWidget {
                       child: Text('${entry.key} = ${entry.value}'),
                     ),
                 ],
+              ],
+            ),
+          if (watchedVariables.isNotEmpty || frames.isNotEmpty || variables.isNotEmpty)
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(left: 8, bottom: 6),
+              dense: true,
+              title: Text('Variable watches · ${watchedVariables.length}'),
+              children: [
+                TextField(
+                        key: const ValueKey('variable-watch-input'),
+                        decoration: const InputDecoration(
+                          isDense: true,
+                          hintText: 'Variable name',
+                          border: OutlineInputBorder(),
+                        ),
+                        onSubmitted: onAddWatch,
+                      ),
+                for (final name in watchedVariables.toList()..sort())
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text('$name = ${watchedValues[name]?.toString() ?? '<not set>'}'),
+                      ),
+                      IconButton(
+                        tooltip: 'Remove watch for $name',
+                        visualDensity: VisualDensity.compact,
+                        onPressed: () => onRemoveWatch(name),
+                        icon: const Icon(Icons.close, size: 16),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(left: 8, bottom: 6),
+            dense: true,
+            title: Text('Source breakpoints · ${sourceBreakpoints.length}'),
+            children: [
+              if (sourceBreakpoints.isEmpty)
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Use the marker on a canvas block to add a breakpoint.'),
+                ),
+              for (final breakpoint in sourceBreakpoints)
+                Row(
+                  children: [
+                    Expanded(child: Text(breakpoint.blockId)),
+                    Checkbox(
+                      value: breakpoint.enabled,
+                      visualDensity: VisualDensity.compact,
+                      onChanged: (enabled) => onSetSourceBreakpointEnabled(
+                        breakpoint.blockId,
+                        enabled ?? false,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Remove source breakpoint ${breakpoint.blockId}',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => onRemoveSourceBreakpoint(breakpoint.blockId),
+                      icon: const Icon(Icons.close, size: 16),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(left: 8, bottom: 6),
+            dense: true,
+            title: Text('Conditional breakpoints · ${variableBreakpoints.length}'),
+            children: [
+              TextField(
+                key: const ValueKey('variable-breakpoint-input'),
+                decoration: const InputDecoration(
+                  isDense: true,
+                  hintText: 'e.g. count >= 10',
+                  helperText: 'Pauses when the variable changes to a matching numeric value.',
+                  border: OutlineInputBorder(),
+                ),
+                onSubmitted: onAddBreakpoint,
+              ),
+              for (final breakpoint in variableBreakpoints)
+                Row(
+                  children: [
+                    Expanded(child: Text(breakpoint.expression)),
+                    IconButton(
+                      tooltip: 'Remove breakpoint ${breakpoint.expression}',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => onRemoveBreakpoint(breakpoint.expression),
+                      icon: const Icon(Icons.close, size: 16),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+          if (variableChanges.isNotEmpty)
+            ExpansionTile(
+              tilePadding: EdgeInsets.zero,
+              childrenPadding: const EdgeInsets.only(left: 8, bottom: 6),
+              dense: true,
+              initiallyExpanded: true,
+              title: Text('Changes at this step · ${variableChanges.length}'),
+              children: [
+                for (final change in variableChanges)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      '${change.name}: ${change.previousValue?.toString() ?? '<unset>'} → ${change.value?.toString() ?? '<unset>'}',
+                      style: TextStyle(color: colors.primary),
+                    ),
+                  ),
               ],
             ),
           if (trace.isNotEmpty) ...[

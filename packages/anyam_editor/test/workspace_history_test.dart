@@ -229,6 +229,154 @@ void main() {
     await execution;
   });
 
+  test('variable watches follow restored checkpoints and validate names', () async {
+    workspace.blocks = [
+      Block('set-count', 'assign', const {'value': '7'}),
+      Block('move-east', 'move', const {'steps': '2'}),
+      Block('set-count-again', 'assign', const {'value': '3'}),
+    ];
+
+    expect(workspace.addVariableWatch(' count '), isTrue);
+    expect(workspace.addVariableWatch('count'), isFalse);
+    expect(workspace.addVariableWatch('not a name'), isFalse);
+    expect(workspace.addVariableWatch('1count'), isFalse);
+    expect(workspace.watchedVariables, {'count'});
+    expect(workspace.watchedValues['count'], isNull);
+
+    await workspace.run();
+    expect(workspace.watchedValues['count'], 3);
+
+    workspace.stepBack();
+    expect(workspace.watchedValues['count'], 7);
+
+    workspace.stepBack();
+    expect(workspace.watchedValues['count'], 7);
+
+    workspace.stepBack();
+    expect(workspace.watchedValues['count'], isNull);
+
+    workspace.stepForward();
+    expect(workspace.watchedValues['count'], 7);
+    workspace.stepForward();
+    expect(workspace.watchedValues['count'], 7);
+    workspace.stepForward();
+    expect(workspace.watchedValues['count'], 3);
+
+    workspace.removeVariableWatch('count');
+    expect(workspace.watchedVariables, isEmpty);
+    expect(workspace.watchedValues, isEmpty);
+  });
+
+  test('source breakpoints pause before a block and can be disabled or removed', () async {
+    workspace.blocks = [
+      Block('move-before-breakpoint', 'move', const {'steps': '10'}),
+      Block('turn-at-breakpoint', 'turn', const {'degrees': '90'}),
+    ];
+
+    expect(workspace.addSourceBreakpoint('missing-block'), isFalse);
+    expect(workspace.addSourceBreakpoint('turn-at-breakpoint'), isTrue);
+    expect(workspace.addSourceBreakpoint('turn-at-breakpoint'), isFalse);
+    expect(workspace.sourceBreakpoints.single.enabled, isTrue);
+
+    final execution = workspace.run();
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+
+    expect(workspace.running, isTrue);
+    expect(workspace.executionPaused, isTrue);
+    expect(workspace.runtimeTrace.map((event) => event.blockId), [
+      'move-before-breakpoint',
+    ]);
+    expect(workspace.pos.dx, closeTo(10, 0.000001));
+    expect(workspace.heading, 0);
+
+    workspace.setSourceBreakpointEnabled('turn-at-breakpoint', false);
+    expect(workspace.sourceBreakpoints.single.enabled, isFalse);
+    workspace.resumeExecution();
+    await execution;
+
+    expect(workspace.runtimeTrace.map((event) => event.blockId), [
+      'move-before-breakpoint',
+      'turn-at-breakpoint',
+    ]);
+    expect(workspace.heading, 90);
+
+    workspace.removeSourceBreakpoint('turn-at-breakpoint');
+    expect(workspace.sourceBreakpoints, isEmpty);
+
+    workspace.addSourceBreakpoint('move-before-breakpoint');
+    workspace.blocks = [
+      Block('replacement-block', 'move', const {'steps': '2'}),
+    ];
+    expect(workspace.sourceBreakpoints, isEmpty);
+  });
+
+  test('numeric conditional breakpoints pause only when a variable changes to a match', () async {
+    workspace.blocks = [
+      Block('initialize-count', 'assign', const {'value': '0'}),
+      Block('repeat-five', 'repeat', const {'count': '5'}, {
+        'body': [
+          Block('increment-count', 'assign', const {'value': 'count + 1'}),
+          Block('move-after-increment', 'move', const {'steps': '1'}),
+        ],
+      }),
+    ];
+
+    expect(workspace.addVariableBreakpoint(' count == 3 '), isTrue);
+    expect(workspace.addVariableBreakpoint('count == 3'), isFalse);
+    expect(workspace.addVariableBreakpoint('count >= 3; throw'), isFalse);
+    expect(workspace.addVariableBreakpoint('count == double.infinity'), isFalse);
+    expect(workspace.variableBreakpoints.single.expression, 'count == 3');
+
+    final execution = workspace.run();
+    await Future<void>.delayed(const Duration(milliseconds: 1800));
+
+    expect(workspace.running, isTrue);
+    expect(workspace.executionPaused, isTrue);
+    expect(workspace.variables['count'], 3);
+    expect(workspace.runtimeTrace.last.blockId, 'increment-count');
+
+    workspace.resumeExecution();
+    await execution;
+    expect(workspace.variables['count'], 5);
+    expect(workspace.runtimeTrace.where((event) => event.blockId == 'move-after-increment'), hasLength(5));
+
+    workspace.removeVariableBreakpoint('count == 3');
+    expect(workspace.variableBreakpoints, isEmpty);
+  });
+
+  test('variable changes are derived for the selected instruction boundary', () async {
+    workspace.blocks = [
+      Block('set-count', 'assign', const {'value': '7'}),
+      Block('move-east', 'move', const {'steps': '2'}),
+      Block('set-count-again', 'assign', const {'value': '3'}),
+    ];
+
+    await workspace.run();
+    expect(workspace.currentVariableChanges, hasLength(1));
+    expect(workspace.currentVariableChanges.single.name, 'count');
+    expect(workspace.currentVariableChanges.single.previousValue, 7);
+    expect(workspace.currentVariableChanges.single.value, 3);
+
+    workspace.stepBack(); // movement did not change the variable
+    expect(workspace.currentVariableChanges, isEmpty);
+
+    workspace.stepBack(); // first assignment changed unset -> 7
+    expect(workspace.currentVariableChanges, hasLength(1));
+    expect(workspace.currentVariableChanges.single.previousValue, isNull);
+    expect(workspace.currentVariableChanges.single.value, 7);
+
+    workspace.stepBack(); // initial checkpoint has no incoming transition
+    expect(workspace.currentVariableChanges, isEmpty);
+
+    workspace.stepForward();
+    expect(workspace.currentVariableChanges.single.value, 7);
+    workspace.stepForward();
+    expect(workspace.currentVariableChanges, isEmpty);
+    workspace.stepForward();
+    expect(workspace.currentVariableChanges.single.previousValue, 7);
+    expect(workspace.currentVariableChanges.single.value, 3);
+  });
+
   test('a new run replaces the previous execution timeline', () async {
     workspace.blocks = [
       Block('move-east', 'move', const {'steps': '5'}),

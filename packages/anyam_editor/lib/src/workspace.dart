@@ -13,6 +13,53 @@ final workspace = ChangeNotifierProvider<Workspace>(
 const stackType = '_stack';
 const workspaceSchemaVersion = 2;
 
+/// A numeric variable's transition across one VM instruction boundary.
+class VariableChange {
+  const VariableChange({
+    required this.name,
+    required this.previousValue,
+    required this.value,
+  });
+
+  final String name;
+  final num? previousValue;
+  final num? value;
+}
+
+/// A breakpoint attached to a visual source block.
+class SourceBreakpoint {
+  const SourceBreakpoint({required this.blockId, this.enabled = true});
+
+  final String blockId;
+  final bool enabled;
+}
+
+/// A safe, numeric condition that pauses execution when a variable changes
+/// to a value satisfying the comparison. Expressions use: name <operator> number.
+class VariableBreakpoint {
+  const VariableBreakpoint({
+    required this.expression,
+    required this.name,
+    required this.comparisonOperator,
+    required this.target,
+  });
+
+  final String expression;
+  final String name;
+  final String comparisonOperator;
+  final num target;
+
+  bool matches(num value) => switch (comparisonOperator) {
+        '==' => value == target,
+        '!=' => value != target,
+        '<' => value < target,
+        '<=' => value <= target,
+        '>' => value > target,
+        '>=' => value >= target,
+        _ => false,
+      };
+}
+
 class _WorkspaceCheckpoint {
   const _WorkspaceCheckpoint({
     required this.machine,
@@ -42,7 +89,30 @@ class Workspace extends ChangeNotifier implements Turtle {
   List<Block> get blocks => List.unmodifiable(_blocks);
   set blocks(List<Block> value) {
     _blocks = List.of(value);
+    _pruneSourceBreakpoints();
     _invalidateExecutionHistory();
+  }
+
+  bool _containsBlockId(Iterable<Block> blocks, String id) {
+    for (final block in blocks) {
+      if (block.id == id ||
+          _containsBlockId(block.inputs.values, id)) {
+        return true;
+      }
+      for (final slot in block.slots.values) {
+        if (_containsBlockId(slot, id)) return true;
+      }
+    }
+    return false;
+  }
+
+  void _pruneSourceBreakpoints() {
+    final removed = _sourceBreakpoints.keys
+        .where((id) => !_containsBlockId(_blocks, id))
+        .toList();
+    for (final id in removed) {
+      _sourceBreakpoints.remove(id);
+    }
   }
 
   void _invalidateExecutionHistory() {
@@ -76,6 +146,7 @@ class Workspace extends ChangeNotifier implements Turtle {
   Completer<void>? _executionGate;
   int? _singleStepBudget;
   int? _stepOverEndExclusive;
+  int? _sourceBreakpointSkipPc;
   var _id = 0, revision = 0;
   final _undo = <List<Block>>[], _redo = <List<Block>>[];
   String? _lastEdit;
@@ -654,6 +725,134 @@ class Workspace extends ChangeNotifier implements Turtle {
   Map<String, num> get variables =>
       Map.unmodifiable(_machine?.variables ?? const <String, num>{});
 
+  final _sourceBreakpoints = <String, SourceBreakpoint>{};
+
+  /// Source breakpoints keyed by the visual block identifier.
+  List<SourceBreakpoint> get sourceBreakpoints =>
+      List.unmodifiable(_sourceBreakpoints.values);
+
+  bool hasSourceBreakpoint(String blockId) =>
+      _sourceBreakpoints.containsKey(blockId);
+
+  bool isSourceBreakpointEnabled(String blockId) =>
+      _sourceBreakpoints[blockId]?.enabled ?? false;
+
+  /// Add a source breakpoint for a block in the current workspace.
+  bool addSourceBreakpoint(String blockId) {
+    final id = blockId.trim();
+    if (id.isEmpty ||
+        !_containsBlockId(_blocks, id) ||
+        _sourceBreakpoints.containsKey(id)) {
+      return false;
+    }
+    _sourceBreakpoints[id] = SourceBreakpoint(blockId: id);
+    notifyListeners();
+    return true;
+  }
+
+  void setSourceBreakpointEnabled(String blockId, bool enabled) {
+    final breakpoint = _sourceBreakpoints[blockId];
+    if (breakpoint == null || breakpoint.enabled == enabled) return;
+    _sourceBreakpoints[blockId] = SourceBreakpoint(
+      blockId: blockId,
+      enabled: enabled,
+    );
+    notifyListeners();
+  }
+
+  void removeSourceBreakpoint(String blockId) {
+    if (_sourceBreakpoints.remove(blockId) != null) notifyListeners();
+  }
+
+  final _variableBreakpoints = <String, VariableBreakpoint>{};
+
+  /// Conditional breakpoints keyed by their normalized comparison expression.
+  List<VariableBreakpoint> get variableBreakpoints =>
+      List.unmodifiable(_variableBreakpoints.values);
+
+  /// Add a numeric condition such as count >= 10. No arbitrary code is evaluated.
+  bool addVariableBreakpoint(String expression) {
+    final normalized = expression.trim().replaceAll(RegExp(r'[ ]+'), ' ');
+    final match = RegExp(
+      r'^([A-Za-z_][A-Za-z0-9_]*)(==|!=|<=|>=|<|>)(-?([0-9]+([.][0-9]*)?|[.][0-9]+))$'
+    ).firstMatch(normalized.replaceAll(' ', ''));
+    if (match == null) return false;
+    final target = num.tryParse(match.group(3)!);
+    if (target == null || !target.isFinite) return false;
+    final canonical = '${match.group(1)} ${match.group(2)} ${match.group(3)}';
+    if (_variableBreakpoints.containsKey(canonical)) return false;
+    _variableBreakpoints[canonical] = VariableBreakpoint(
+      expression: canonical,
+      name: match.group(1)!,
+      comparisonOperator: match.group(2)!,
+      target: target,
+    );
+    notifyListeners();
+    return true;
+  }
+
+  void removeVariableBreakpoint(String expression) {
+    if (_variableBreakpoints.remove(expression) != null) notifyListeners();
+  }
+
+  bool _hasMatchingVariableBreakpoint(
+      Map<String, num> previousValues, Map<String, num> currentValues) {
+    for (final breakpoint in _variableBreakpoints.values) {
+      final previous = previousValues[breakpoint.name];
+      final current = currentValues[breakpoint.name];
+      if (current != null && current != previous && breakpoint.matches(current)) {
+        return true;
+      }
+    }
+    return false;
+  }
+  final _watchedVariables = <String>{};
+
+  /// Variable names selected for inspection, independent of timeline position.
+  Set<String> get watchedVariables => Set.unmodifiable(_watchedVariables);
+
+  /// Values are derived from the restored VM checkpoint, so Back/Forward and
+  /// trace selection automatically update every watch without replaying code.
+  Map<String, num?> get watchedValues => Map.unmodifiable({
+        for (final name in _watchedVariables) name: _machine?.variables[name],
+      });
+
+  /// Add a watch for a valid variable identifier.
+  bool addVariableWatch(String name) {
+    final normalized = name.trim();
+    if (!RegExp(r'^[A-Za-z_][A-Za-z0-9_]*$').hasMatch(normalized)) {
+      return false;
+    }
+    final changed = _watchedVariables.add(normalized);
+    if (changed) notifyListeners();
+    return changed;
+  }
+
+  void removeVariableWatch(String name) {
+    if (_watchedVariables.remove(name)) notifyListeners();
+  }
+
+  /// Variable mutations made by the instruction at the selected history
+  /// cursor. Empty at the initial checkpoint or when the instruction changed
+  /// no variables. Values are derived from adjacent immutable VM snapshots.
+  List<VariableChange> get currentVariableChanges {
+    if (_historyCursor <= 0 || _historyCursor >= _history.length) {
+      return const [];
+    }
+    final before = _history[_historyCursor - 1].machine.variables;
+    final after = _history[_historyCursor].machine.variables;
+    final names = {...before.keys, ...after.keys}.toList()..sort();
+    return List.unmodifiable([
+      for (final name in names)
+        if (before[name] != after[name])
+          VariableChange(
+            name: name,
+            previousValue: before[name],
+            value: after[name],
+          ),
+    ]);
+  }
+
   /// Active nested source contexts at the current VM instruction boundary.
   List<MachineExecutionFrame> get executionFrames =>
       _machine?.executionFrames ?? const [];
@@ -854,6 +1053,7 @@ class Workspace extends ChangeNotifier implements Turtle {
     _executionPaused = false;
     _singleStepBudget = null;
     _stepOverEndExclusive = null;
+    _sourceBreakpointSkipPc = null;
     _program = null;
     try {
       _program = registry.compile(blocks);
@@ -914,12 +1114,27 @@ class Workspace extends ChangeNotifier implements Turtle {
           if (_stop) break;
         }
         final nextPc = machine.programCounter;
+        if (nextPc < machine.program.instructions.length) {
+          final sourceId = machine.program.instructions[nextPc].blockId;
+          if (_sourceBreakpoints[sourceId]?.enabled == true &&
+              _sourceBreakpointSkipPc != nextPc) {
+            _sourceBreakpointSkipPc = nextPc;
+            _executionPaused = true;
+            _singleStepBudget = null;
+            _stepOverEndExclusive = null;
+            active = sourceId;
+            notifyListeners();
+            continue;
+          }
+        }
+        if (_sourceBreakpointSkipPc == nextPc) _sourceBreakpointSkipPc = null;
         if (_stepOverEndExclusive != null && nextPc >= _stepOverEndExclusive!) {
           _executionPaused = true;
           _stepOverEndExclusive = null;
           notifyListeners();
           continue;
         }
+        final previousVariables = Map<String, num>.of(machine.variables);
         final traceLength = machine.trace.length;
         final status = machine.step();
         if (machine.trace.length > traceLength) {
@@ -936,6 +1151,13 @@ class Workspace extends ChangeNotifier implements Turtle {
 
         _recordCheckpoint(machine);
         if (status == MachineStatus.paused) machine.resume();
+        if (status != MachineStatus.completed && status != MachineStatus.failed &&
+            _hasMatchingVariableBreakpoint(previousVariables, machine.variables)) {
+          _executionPaused = true;
+          _singleStepBudget = null;
+          _stepOverEndExclusive = null;
+          notifyListeners();
+        }
         if (_singleStepBudget != null && machine.trace.length > traceLength) {
           _singleStepBudget = _singleStepBudget! - 1;
           if (_singleStepBudget == 0) {
@@ -975,6 +1197,7 @@ class Workspace extends ChangeNotifier implements Turtle {
     _executionPaused = false;
     _singleStepBudget = null;
     _stepOverEndExclusive = null;
+    _sourceBreakpointSkipPc = null;
     _executionGate = null;
     active = null;
     notifyListeners();
