@@ -30,6 +30,10 @@ void main(List<String> args) {
   };
   for (final MapEntry(key: language, value: path) in files.entries) {
     File('$out/$path')
-        .writeAsStringSync(generate(program, language, registry.ops));
+        .writeAsStringSync(generate(
+        // The Flutter target has no event handlers yet and rejects them.
+        language == 'Flutter' ? Program(program.body) : program,
+        language,
+        registry.ops));
   }
 }
