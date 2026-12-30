@@ -183,6 +183,7 @@ class CheckpointCompatibilityAnalyzer {
       final oldEnd = oldProgram.instructions[start].jumpTarget;
       final newEnd = newProgram.instructions[start].jumpTarget;
       if (oldEnd == null ||
+          newEnd == null ||
           newEnd != oldEnd ||
           oldEnd > oldProgram.instructions.length ||
           newEnd > newProgram.instructions.length) {
