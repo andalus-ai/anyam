@@ -38,6 +38,34 @@ void main() {
     expect(resumed.trace.single.blockId, 'new-move');
   });
 
+  test('turns a completed checkpoint into a resumable boundary when code is appended', () {
+    final oldProgram = compiler.compile([Move('move', NumLit(4))]);
+    final machine = AnyamMachine(oldProgram, _NoopTurtle())..run();
+    final snapshot = machine.snapshot();
+    final newProgram = compiler.compile([
+      Move('move', NumLit(4)),
+      Turn('new-turn', NumLit(90)),
+    ]);
+
+    final proof = analyzer.analyze(
+      oldProgram: oldProgram,
+      newProgram: newProgram,
+      snapshot: snapshot,
+    );
+    final rebased = analyzer.rebaseSnapshot(
+      proof: proof,
+      oldProgram: oldProgram,
+      newProgram: newProgram,
+      snapshot: snapshot,
+    );
+
+    expect(rebased, isNotNull);
+    expect(rebased!.status, MachineStatus.paused);
+    final resumed = AnyamMachine(newProgram, _NoopTurtle())..restore(rebased);
+    expect(resumed.step(), MachineStatus.completed);
+    expect(resumed.trace.last.blockId, 'new-turn');
+  });
+
   test('cannot apply a proof to a different snapshot instance', () {
     final oldProgram = compiler.compile([Move('move', NumLit(4))]);
     final newProgram = compiler.compile([Move('renamed', NumLit(4))]);
