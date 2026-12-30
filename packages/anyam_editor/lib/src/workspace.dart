@@ -66,7 +66,14 @@ class Workspace extends ChangeNotifier implements Turtle {
     }
 
     final oldBytecode = _machine!.program;
-    final newBytecode = BytecodeCompiler().compile(nextProgram.body);
+    final expectedOldBytecode = BytecodeCompiler().compile(_program!.body);
+    if (oldBytecode.signature != expectedOldBytecode.signature) return false;
+    late final BytecodeProgram newBytecode;
+    try {
+      newBytecode = BytecodeCompiler().compile(nextProgram.body);
+    } on FormatException {
+      return false;
+    }
     const analyzer = CheckpointCompatibilityAnalyzer();
     final compatibleHistory = <_WorkspaceCheckpoint>[];
 
@@ -96,7 +103,7 @@ class Workspace extends ChangeNotifier implements Turtle {
 
     if (compatibleHistory.isEmpty) return false;
 
-    final cursor = _historyCursor.clamp(0, compatibleHistory.length - 1);
+    final cursor = _historyCursor.clamp(0, compatibleHistory.length - 1).toInt();
     final selected = compatibleHistory[cursor];
     final machine = AnyamMachine(newBytecode, this, ops: registry.ops)
       ..restore(selected.machine);
@@ -133,6 +140,7 @@ class Workspace extends ChangeNotifier implements Turtle {
     _program = null;
     _history.clear();
     _historyCursor = -1;
+    _selectedTraceIndex = null;
     runtimeTrace.clear();
     runtimeDiagnostic = null;
     active = null;
