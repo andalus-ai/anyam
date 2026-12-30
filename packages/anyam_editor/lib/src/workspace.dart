@@ -380,6 +380,22 @@ class Workspace extends ChangeNotifier implements Turtle {
         ];
       }
     }
+    // Early version 1 kept the comparison inside the If block itself.
+    if (!requireIds &&
+        type == 'if' &&
+        !inputs.containsKey('condition') &&
+        values.containsKey('left')) {
+      const moved = ['left', 'op', 'right'];
+      inputs['condition'] = _decode({
+        'type': 'compare',
+        'values': {
+          for (final key in moved)
+            if (values[key] != null) key: values[key]
+        },
+      }, seenIds, requireIds: false);
+      values.removeWhere((key, _) => moved.contains(key));
+    }
+    if (type == stackType) slots.putIfAbsent('body', () => <Block>[]);
     if (type != stackType) {
       final def = registry[type];
       for (final slot in def.slots) {

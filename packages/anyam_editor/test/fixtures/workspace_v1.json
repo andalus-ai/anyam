@@ -1,0 +1,7 @@
+{"version": 1, "blocks": [
+  {"type": "set", "values": {"name": "size", "value": "20"}, "slots": {}},
+  {"type": "repeat", "values": {"count": "3"}, "slots": {"body": [
+    {"type": "if", "values": {"left": "size", "op": ">", "right": "25"},
+     "slots": {"body": [], "else": []}}
+  ]}}
+]}

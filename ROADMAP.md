@@ -15,7 +15,7 @@ This roadmap is a sequencing proposal, not a release-date commitment. It favors 
 - [x] Document package responsibilities and dependency rules.
 - [ ] Establish a repeatable workspace-wide format, analyze, and test workflow.
 - [ ] Add focused tests for registry construction, block serialization, lowering, interpreter behavior, and code generation.
-- [ ] Record current serialized examples as compatibility fixtures.
+- [x] Record current serialized examples as compatibility fixtures.
 
 **Exit criteria:** contributors can run the relevant checks and understand the current program pipeline.
 
@@ -23,9 +23,9 @@ This roadmap is a sequencing proposal, not a release-date commitment. It favors 
 
 - [x] Preserve block IDs through JSON serialization and decoding.
 - [x] Add explicit project/workspace schema versioning.
-- [ ] Define migration behavior for existing version-1 workspace data.
+- [x] Define migration behavior for existing version-1 workspace data.
 - [ ] Add validation for missing definitions, invalid fields, and malformed connections.
-- [ ] Add deterministic serialization tests.
+- [x] Add deterministic serialization tests.
 
 **Exit criteria:** save/load round trips preserve block identity and equivalent project state; invalid data produces actionable diagnostics.
 
