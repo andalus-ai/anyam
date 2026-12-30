@@ -78,7 +78,7 @@ Execution checkpoints are initially tied to the exact compiled program. On an ed
 
 The first implementation deliberately rejects checkpoints whose executed prefix contains custom operations because the extension API does not yet declare stable effect/version contracts. It also does not attempt heuristic instruction alignment or remap changed control-flow destinations. When a previously completed program is extended after its final checkpoint, the rebased checkpoint becomes resumable at the new instruction boundary.
 
-This is reversible only for state explicitly captured by the workspace adapter: VM state plus built-in turtle position, heading, drawing lines, spoken output, and the turtle state map. Arbitrary extension operations may perform external side effects that are not represented in that checkpoint; those effects must not be described as reversible. See [ADR 0001](adr/0001-resumable-execution-vm.md) and [ADR 0002](adr/0002-source-aware-checkpoint-compatibility.md).
+This is reversible only for state explicitly captured by the workspace adapter: VM state plus built-in turtle position, heading, drawing lines, spoken output, and the turtle state map. Extension operations declare an effect class, determinism, and semantic version. Only operations explicitly marked deterministic and pure with a non-empty semantic version can participate in checkpoint compatibility; the analyzer requires the same version in both revisions. Legacy operations default to unknown effects. Workspace-state and external operations remain incompatible because no extension snapshot-participant API exists yet. These declarations are an extension-author contract, not runtime sandboxing: an operation that falsely claims purity can still violate the guarantee. See [ADR 0001](adr/0001-resumable-execution-vm.md) and [ADR 0002](adr/0002-source-aware-checkpoint-compatibility.md).
 
 ## 5. Target architecture
 
@@ -132,7 +132,7 @@ The following is a logical view, not a claim that each box exists as a separate 
 4. **Shapes:** geometry exposes named anchors and hit regions in addition to a paint path.
 5. **Lowering:** every supported block lowers deterministically or emits a diagnostic.
 6. **IR:** nodes have stable serialization and source mapping.
-7. **Extensions:** extension IDs and versions are stable; registration collisions and missing dependencies fail clearly.
+7. **Extensions:** extension IDs and versions are stable; registration collisions and missing dependencies fail clearly. Runtime operations additionally declare effects, determinism, and a semantic version; checkpoint reuse accepts only matching deterministic pure operations.
 8. **Targets:** generators declare supported language features and fail clearly on unsupported constructs.
 9. **Execution history:** every checkpoint identifies its bytecode program and captures all host state it claims can be restored.
 
