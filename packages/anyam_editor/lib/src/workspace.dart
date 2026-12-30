@@ -101,7 +101,10 @@ class Workspace extends ChangeNotifier implements Turtle {
       ));
     }
 
-    if (compatibleHistory.isEmpty) return false;
+    // A single initial checkpoint carries no useful execution progress. Keep
+    // the established full-reset behavior when the edit invalidates the entire
+    // executed prefix, rather than retaining a misleading empty timeline.
+    if (compatibleHistory.length < 2) return false;
 
     final cursor = _historyCursor.clamp(0, compatibleHistory.length - 1).toInt();
     final selected = compatibleHistory[cursor];
