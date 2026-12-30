@@ -67,6 +67,7 @@ This roadmap is a sequencing proposal, not a release-date commitment. It favors 
 - [x] Support pause, resume, and single-instruction stepping at VM instruction boundaries.
 - [x] Add complete VM-state snapshots; require a host adapter before promising reversible external effects.
 - [x] Prove interpreter/VM parity for supported built-in statements and custom operations (representative nested control-flow and extension-effect coverage).
+- [x] Deprecate the legacy Interpreter API and document migration to AnyamMachine.
 
 **Exit criteria:** programs can pause and resume without replaying prior instructions; one step executes at most one instruction; snapshots restore VM control-flow state; host effects are only advertised as reversible when the host supports restoration.
 
@@ -82,9 +83,10 @@ This roadmap is a sequencing proposal, not a release-date commitment. It favors 
 
 ## Phase 6 — Extension ecosystem
 
-- [ ] Define extension IDs, versioning, and compatibility policy.
+- [x] Define stable extension IDs and atomic registration with collision checks.
+- [ ] Define extension versioning and compatibility policy.
 - [ ] Specify and validate an extension manifest.
-- [ ] Add registration collision and dependency-cycle checks.
+- [ ] Add dependency-cycle checks if compiled extensions gain declared dependencies.
 - [ ] Publish a small extension authoring SDK/example.
 - [ ] Add compatibility tests across supported language/SDK versions.
 
@@ -101,11 +103,11 @@ This roadmap is a sequencing proposal, not a release-date commitment. It favors 
 
 ## Next work, in order
 
-1. Keep every test folder in CI passing, and require CI before merging to `main`.
+1. Keep every test folder in CI passing, and require CI before merging to main.
 2. Merge or close open pull requests and stale branches.
-3. Decide whether to retire `Interpreter`, since the app runs `AnyamMachine`.
+3. Validate the legacy Interpreter deprecation and migration guide against downstream API usage.
 4. Try the app with children (Phase 7).
-5. Leave the extension manifest until outside authors want to write extensions.
+5. Revisit extension manifests only when outside authors need package discovery and dependency resolution.
 
 ## Not in the initial scope
 
