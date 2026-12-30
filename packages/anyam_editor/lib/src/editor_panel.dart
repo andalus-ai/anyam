@@ -864,10 +864,7 @@ class _ExecutionInspector extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     child: Text(
                       '${change.name}: ${change.previousValue?.toString() ?? '<unset>'} → ${change.value?.toString() ?? '<unset>'}',
-                      style: TextStyle(
-                        color: colors.primary,
-                        fontFeatures: const [FontFeature.tabularFigures()],
-                      ),
+                      style: TextStyle(color: colors.primary),
                     ),
                   ),
               ],
