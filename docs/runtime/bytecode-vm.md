@@ -144,3 +144,17 @@ breakpoint is checked only when its variable changes, so an unchanged value
 does not repeatedly pause execution. Breakpoints remain configured while
 moving through the current workspace's execution history and can be removed
 from the inspector.
+
+
+### Source block breakpoints
+
+A source breakpoint is attached to a visual block by selecting its circular
+marker on the canvas. Execution pauses **before** the VM executes the first
+instruction for that block. The marker is shown in the canvas and the
+Execution Inspector lists all configured source breakpoints.
+
+Breakpoints can be disabled temporarily or removed from the inspector. A
+disabled breakpoint remains configured and can be re-enabled. When execution
+resumes from a breakpoint, the paused instruction is allowed to run once rather
+than immediately triggering the same breakpoint again. A later loop iteration
+that returns to the block can trigger it again.
