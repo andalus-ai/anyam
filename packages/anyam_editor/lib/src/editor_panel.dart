@@ -751,7 +751,7 @@ class _ExecutionInspector extends StatelessWidget {
                 ),
               ],
           if (latest != null)
-            Text('Last: #${latest.instructionIndex ?? '-'} ${latest.op?.name ?? 'instruction'} · ${latest.blockId}'),
+            Text('Last: #${latest!.instructionIndex ?? '-'} ${latest!.op?.name ?? 'instruction'} · ${latest!.blockId}'),
               if (failure != null)
                 Text(
                   'Error at #${failure.instructionIndex ?? '-'} ${failure.op?.name ?? ''} · ${failure.blockId}: ${failure.message}',
