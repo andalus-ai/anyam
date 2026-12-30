@@ -60,7 +60,10 @@ class _AnyamProgramState extends State<AnyamProgram> {
   Widget build(BuildContext context) {
     final snapshot = runtime.selectedSnapshot;
     final displayVariables = snapshot?.variables ?? runtime.variables;
-    final traceCount = snapshot?.traceEventCount ?? runtime.events.length;
+    // Extension steps save no checkpoint, so the live view counts every event.
+    final traceCount = runtime.selectedSnapshotIndex < runtime.snapshots.length - 1
+        ? snapshot!.traceEventCount
+        : runtime.events.length;
     final variableEvents = runtime.variableEvents.take(snapshot?.variableEventCount ?? runtime.variableEvents.length).toList();
     final decisionEvents = runtime.decisionEvents.take(snapshot?.decisionEventCount ?? runtime.decisionEvents.length).toList();
     final loopEvents = runtime.loopEvents.take(snapshot?.loopEventCount ?? runtime.loopEvents.length).toList();
