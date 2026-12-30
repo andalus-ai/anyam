@@ -32,16 +32,16 @@ class VariableBreakpoint {
   const VariableBreakpoint({
     required this.expression,
     required this.name,
-    required this.operator,
+    required this.comparisonOperator,
     required this.target,
   });
 
   final String expression;
   final String name;
-  final String operator;
+  final String comparisonOperator;
   final num target;
 
-  bool matches(num value) => switch (operator) {
+  bool matches(num value) => switch (comparisonOperator) {
         '==' => value == target,
         '!=' => value != target,
         '<' => value < target,
@@ -638,7 +638,7 @@ class Workspace extends ChangeNotifier implements Turtle {
     _variableBreakpoints[canonical] = VariableBreakpoint(
       expression: canonical,
       name: match.group(1)!,
-      operator: match.group(2)!,
+      comparisonOperator: match.group(2)!,
       target: target,
     );
     notifyListeners();
