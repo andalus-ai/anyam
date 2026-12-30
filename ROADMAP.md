@@ -67,9 +67,9 @@ This roadmap is a sequencing proposal, not a release-date commitment. It favors 
 - [x] Add complete VM-state snapshots; require a host adapter before promising reversible external effects.
 - [x] Prove interpreter/VM parity for supported built-in statements and custom operations (representative nested control-flow and extension-effect coverage).
 - [x] Specify conservative source-aware checkpoint compatibility rules ([ADR 0002](docs/adr/0002-source-aware-checkpoint-compatibility.md)).
-- [ ] Add semantic instruction fingerprints and pure compatibility analysis.
-- [ ] Validate active control-flow/loop-frame mappings and snapshot rebasing.
-- [ ] Recompile edited programs and resume only from explicitly compatible source checkpoints.
+- [x] Add semantic instruction fingerprints and pure compatibility analysis.
+- [x] Validate active control-flow/loop-frame mappings and proof-bound snapshot rebasing.
+- [x] Recompile edited programs and preserve/resume only the contiguous history prefix proven compatible with source edits; retain full invalidation as the fallback.
 
 **Exit criteria:** programs can pause and resume without replaying prior instructions; one step executes at most one instruction; snapshots restore VM control-flow state; edited programs reuse checkpoints only when bytecode, control context, data dependencies, and host effects are proven compatible.
 

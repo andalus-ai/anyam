@@ -74,9 +74,11 @@ The core VM owns its program counter, variables, loop frames, status, instructio
 
 A `MachineSnapshot` restores VM-owned state. The editor additionally captures its built-in turtle position, heading, drawing lines, spoken output, and turtle state map in a workspace checkpoint. Back/Forward navigation restores both layers without re-executing instructions.
 
-Execution checkpoints are tied to the exact compiled program. Replacing or editing the block program (including undo/redo) invalidates the active VM and its history, preventing a program counter from being restored against different bytecode. Continuing a modified program from a compatible source location is a separate future capability; the editor does not currently attempt unsafe automatic remapping.
+Execution checkpoints are initially tied to the exact compiled program. On an edit, the editor now attempts a conservative compatibility proof for each checkpoint in history order. It preserves only the contiguous prefix whose executed bytecode instructions, control-flow destinations, active loop frames, and instruction boundaries remain identical. Snapshot rebasing is a separate core operation bound to the exact old/new program pair and snapshot that was analyzed; it refreshes trace, diagnostic, and loop-frame source IDs for the new program. If compilation, analysis, or rebasing fails, the editor retains the established full-invalidation behavior.
 
-This is reversible for the state explicitly captured by the workspace adapter. Arbitrary extension operations may still perform external side effects that are not represented in that checkpoint; those effects must not be described as reversible. See [ADR 0001](adr/0001-resumable-execution-vm.md).
+The first implementation deliberately rejects checkpoints whose executed prefix contains custom operations because the extension API does not yet declare stable effect/version contracts. It also does not attempt heuristic instruction alignment or remap changed control-flow destinations. When a previously completed program is extended after its final checkpoint, the rebased checkpoint becomes resumable at the new instruction boundary.
+
+This is reversible only for state explicitly captured by the workspace adapter: VM state plus built-in turtle position, heading, drawing lines, spoken output, and the turtle state map. Arbitrary extension operations may perform external side effects that are not represented in that checkpoint; those effects must not be described as reversible. See [ADR 0001](adr/0001-resumable-execution-vm.md) and [ADR 0002](adr/0002-source-aware-checkpoint-compatibility.md).
 
 ## 5. Target architecture
 

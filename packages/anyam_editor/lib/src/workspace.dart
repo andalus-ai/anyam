@@ -38,11 +38,101 @@ class Workspace extends ChangeNotifier implements Turtle {
 
   /// The editable program. The returned view cannot be mutated in place;
   /// callers must replace the program through the setter so execution history
-  /// is invalidated whenever the source changes.
+  /// can be checked and either safely rebased or invalidated on source changes.
   List<Block> get blocks => List.unmodifiable(_blocks);
   set blocks(List<Block> value) {
-    _blocks = List.of(value);
+    final next = List<Block>.of(value);
+    if (_tryPreserveExecutionHistory(next)) {
+      _blocks = next;
+      return;
+    }
+    _blocks = next;
     _invalidateExecutionHistory();
+  }
+
+  /// Retains only the contiguous history prefix proven compatible with an
+  /// edited program. Any compile/proof/rebase failure falls back to full
+  /// invalidation; edits during a live run are never rebased.
+  bool _tryPreserveExecutionHistory(List<Block> nextBlocks) {
+    if (running || _machine == null || _program == null || _history.isEmpty) {
+      return false;
+    }
+
+    late final Program nextProgram;
+    try {
+      nextProgram = registry.compile(nextBlocks);
+    } on CompileError {
+      return false;
+    }
+
+    final oldBytecode = _machine!.program;
+    final expectedOldBytecode = BytecodeCompiler().compile(_program!.body);
+    if (oldBytecode.signature != expectedOldBytecode.signature) return false;
+    late final BytecodeProgram newBytecode;
+    try {
+      newBytecode = BytecodeCompiler().compile(nextProgram.body);
+    } on FormatException {
+      return false;
+    }
+    const analyzer = CheckpointCompatibilityAnalyzer();
+    final compatibleHistory = <_WorkspaceCheckpoint>[];
+
+    for (final checkpoint in _history) {
+      final proof = analyzer.analyze(
+        oldProgram: oldBytecode,
+        newProgram: newBytecode,
+        snapshot: checkpoint.machine,
+      );
+      if (!proof.isCompatible) break;
+      final rebased = analyzer.rebaseSnapshot(
+        proof: proof,
+        oldProgram: oldBytecode,
+        newProgram: newBytecode,
+        snapshot: checkpoint.machine,
+      );
+      if (rebased == null) break;
+      compatibleHistory.add(_WorkspaceCheckpoint(
+        machine: rebased,
+        position: checkpoint.position,
+        heading: checkpoint.heading,
+        lines: checkpoint.lines,
+        said: checkpoint.said,
+        state: checkpoint.state,
+      ));
+    }
+
+    // A single initial checkpoint carries no useful execution progress. Keep
+    // the established full-reset behavior when the edit invalidates the entire
+    // executed prefix, rather than retaining a misleading empty timeline.
+    if (compatibleHistory.length < 2) return false;
+
+    final cursor = _historyCursor.clamp(0, compatibleHistory.length - 1).toInt();
+    final selected = compatibleHistory[cursor];
+    final machine = AnyamMachine(newBytecode, this, ops: registry.ops)
+      ..restore(selected.machine);
+
+    _program = nextProgram;
+    _machine = machine;
+    _history
+      ..clear()
+      ..addAll(compatibleHistory);
+    _historyCursor = cursor;
+
+    // Rebuild the visible trace from the latest retained checkpoint. Its
+    // source IDs have already been rebound to the newly compiled program.
+    runtimeTrace
+      ..clear()
+      ..addAll([
+        for (final event in compatibleHistory.last.machine.trace)
+          RuntimeTraceEvent(
+            step: event.step,
+            blockId: event.blockId,
+            instructionIndex: event.pc,
+            op: event.op,
+          ),
+      ]);
+    _restoreWorkspaceState(selected);
+    return true;
   }
 
   void _invalidateExecutionHistory() {
@@ -53,6 +143,7 @@ class Workspace extends ChangeNotifier implements Turtle {
     _program = null;
     _history.clear();
     _historyCursor = -1;
+    _selectedTraceIndex = null;
     runtimeTrace.clear();
     runtimeDiagnostic = null;
     active = null;
@@ -603,8 +694,9 @@ class Workspace extends ChangeNotifier implements Turtle {
       !running &&
       _machine != null &&
       _historyCursor >= 0 &&
-      _historyCursor < _history.length - 1 &&
-      _history[_historyCursor].machine.status == MachineStatus.paused;
+      _history[_historyCursor].machine.status == MachineStatus.paused &&
+      (_historyCursor < _history.length - 1 ||
+          _machine!.programCounter < _machine!.program.instructions.length);
   int get historyPosition => _historyCursor < 0 ? 0 : _historyCursor + 1;
   int get historyLength => _history.length;
 
@@ -630,12 +722,7 @@ class Workspace extends ChangeNotifier implements Turtle {
     _selectedTraceIndex = machine.trace.isEmpty ? null : machine.trace.length - 1;
   }
 
-  void _restoreCheckpoint(int index) {
-    if (running || index < 0 || index >= _history.length) return;
-    final machine = _machine;
-    if (machine == null) return;
-    final checkpoint = _history[index];
-    machine.restore(checkpoint.machine);
+  void _restoreWorkspaceState(_WorkspaceCheckpoint checkpoint) {
     pos = checkpoint.position;
     heading = checkpoint.heading;
     lines
@@ -647,8 +734,6 @@ class Workspace extends ChangeNotifier implements Turtle {
     state
       ..clear()
       ..addAll(checkpoint.state);
-    // Keep the complete visit list visible while the selected checkpoint moves
-    // backward and forward through it.
     final vmDiagnostic = checkpoint.machine.diagnostic;
     runtimeDiagnostic = vmDiagnostic == null
         ? null
@@ -669,10 +754,19 @@ class Workspace extends ChangeNotifier implements Turtle {
     ];
     solved = checkpoint.machine.status == MachineStatus.completed &&
         (challenge?.matches(drawn) ?? false);
-    _historyCursor = index;
     _selectedTraceIndex = checkpoint.machine.trace.isEmpty
         ? null
         : checkpoint.machine.trace.length - 1;
+  }
+
+  void _restoreCheckpoint(int index) {
+    if (running || index < 0 || index >= _history.length) return;
+    final machine = _machine;
+    if (machine == null) return;
+    final checkpoint = _history[index];
+    machine.restore(checkpoint.machine);
+    _historyCursor = index;
+    _restoreWorkspaceState(checkpoint);
     notifyListeners();
   }
 
