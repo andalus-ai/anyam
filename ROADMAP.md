@@ -56,7 +56,7 @@ This roadmap is a sequencing proposal, not a release-date commitment. It favors 
 - [ ] Add cancellation and structured runtime errors.
 - [ ] Make step limits configurable.
 - [ ] Add execution events/source maps for stepping and highlighting.
-- [ ] Define deterministic runtime operation contracts for extensions.
+- [x] Define deterministic runtime operation contracts for extensions (versioned effect metadata; only deterministic pure operations are checkpoint-compatible).
 - [x] Record VM and built-in workspace state at instruction boundaries for reversible editor history.
 - [x] Add Back/Forward navigation over recorded execution checkpoints.
 - [x] Continue execution from a historical checkpoint, truncating the abandoned future branch.
