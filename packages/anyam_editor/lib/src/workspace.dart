@@ -26,6 +26,14 @@ class VariableChange {
   final num? value;
 }
 
+/// A breakpoint attached to a visual source block.
+class SourceBreakpoint {
+  const SourceBreakpoint({required this.blockId, this.enabled = true});
+
+  final String blockId;
+  final bool enabled;
+}
+
 /// A safe, numeric condition that pauses execution when a variable changes
 /// to a value satisfying the comparison. Expressions use: name <operator> number.
 class VariableBreakpoint {
@@ -115,6 +123,7 @@ class Workspace extends ChangeNotifier implements Turtle {
   Completer<void>? _executionGate;
   int? _singleStepBudget;
   int? _stepOverEndExclusive;
+  int? _sourceBreakpointSkipPc;
   var _id = 0, revision = 0;
   final _undo = <List<Block>>[], _redo = <List<Block>>[];
   String? _lastEdit;
@@ -618,6 +627,41 @@ class Workspace extends ChangeNotifier implements Turtle {
   Map<String, num> get variables =>
       Map.unmodifiable(_machine?.variables ?? const <String, num>{});
 
+  final _sourceBreakpoints = <String, SourceBreakpoint>{};
+
+  /// Source breakpoints keyed by the visual block identifier.
+  List<SourceBreakpoint> get sourceBreakpoints =>
+      List.unmodifiable(_sourceBreakpoints.values);
+
+  bool hasSourceBreakpoint(String blockId) =>
+      _sourceBreakpoints.containsKey(blockId);
+
+  bool isSourceBreakpointEnabled(String blockId) =>
+      _sourceBreakpoints[blockId]?.enabled ?? false;
+
+  /// Add a source breakpoint for a block in the current workspace.
+  bool addSourceBreakpoint(String blockId) {
+    final id = blockId.trim();
+    if (id.isEmpty || _sourceBreakpoints.containsKey(id)) return false;
+    _sourceBreakpoints[id] = SourceBreakpoint(blockId: id);
+    notifyListeners();
+    return true;
+  }
+
+  void setSourceBreakpointEnabled(String blockId, bool enabled) {
+    final breakpoint = _sourceBreakpoints[blockId];
+    if (breakpoint == null || breakpoint.enabled == enabled) return;
+    _sourceBreakpoints[blockId] = SourceBreakpoint(
+      blockId: blockId,
+      enabled: enabled,
+    );
+    notifyListeners();
+  }
+
+  void removeSourceBreakpoint(String blockId) {
+    if (_sourceBreakpoints.remove(blockId) != null) notifyListeners();
+  }
+
   final _variableBreakpoints = <String, VariableBreakpoint>{};
 
   /// Conditional breakpoints keyed by their normalized comparison expression.
@@ -967,6 +1011,20 @@ class Workspace extends ChangeNotifier implements Turtle {
           if (_stop) break;
         }
         final nextPc = machine.programCounter;
+        if (nextPc < machine.program.instructions.length) {
+          final sourceId = machine.program.instructions[nextPc].blockId;
+          if (_sourceBreakpoints[sourceId]?.enabled == true &&
+              _sourceBreakpointSkipPc != nextPc) {
+            _sourceBreakpointSkipPc = nextPc;
+            _executionPaused = true;
+            _singleStepBudget = null;
+            _stepOverEndExclusive = null;
+            active = sourceId;
+            notifyListeners();
+            continue;
+          }
+        }
+        if (_sourceBreakpointSkipPc == nextPc) _sourceBreakpointSkipPc = null;
         if (_stepOverEndExclusive != null && nextPc >= _stepOverEndExclusive!) {
           _executionPaused = true;
           _stepOverEndExclusive = null;
@@ -1036,6 +1094,7 @@ class Workspace extends ChangeNotifier implements Turtle {
     _executionPaused = false;
     _singleStepBudget = null;
     _stepOverEndExclusive = null;
+    _sourceBreakpointSkipPc = null;
     _executionGate = null;
     active = null;
     notifyListeners();
