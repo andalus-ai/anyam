@@ -1,9 +1,16 @@
+import 'bytecode.dart' show BytecodeOp;
 import 'ir.dart';
 import 'language.dart';
 
 /// One interpreter visit, linked back to its source workspace block.
 class RuntimeTraceEvent {
-  const RuntimeTraceEvent({required this.step, required this.blockId});
+  const RuntimeTraceEvent(
+      {required this.step,
+      required this.blockId,
+      this.instructionIndex,
+      this.op});
+  final int? instructionIndex; // set when the VM ran it
+  final BytecodeOp? op;
   final int step;
   final String blockId;
 }
@@ -15,7 +22,11 @@ class RuntimeDiagnostic {
     required this.message,
     required this.blockId,
     required this.step,
+    this.instructionIndex,
+    this.op,
   });
+  final int? instructionIndex;
+  final BytecodeOp? op;
   final String code;
   final String message;
   final String blockId;

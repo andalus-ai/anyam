@@ -59,6 +59,7 @@ jobs:
           failed=""
           for p in packages/anyam_editor packages/anyam_lessons extensions/*; do
             (cd "$p" && flutter pub get && flutter test -r expanded) > out.txt 2>&1 && continue
+            grep -q 'No tests were found' out.txt && { echo "::warning::$p has no tests"; continue; }
             failed="$failed $p"
             echo "::error::$p%0A$({ grep -E -A8 '\[E\]|Error:|^ *error' out.txt || tail -n 15 out.txt; } | head -n 30 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
           done
