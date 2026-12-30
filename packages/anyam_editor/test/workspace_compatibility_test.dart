@@ -46,6 +46,15 @@ void main() {
     final before = ws.encode();
     for (final bad in [
       'not json',
+      for (final block in [
+        '"type":"move","values":{"steps":100}',
+        '"type":"compare","values":{"op":"!="},"at":[0,0]',
+        '"type":"compare"',
+        '"type":"move","at":[1]',
+        '"type":"repeat","slots":{"body":[{"id":"y","type":"math"}]}',
+        '"type":"move","inputs":{"steps":{"id":"y","type":"move"}}',
+      ])
+        '{"version":2,"blocks":[{"id":"x",$block}]}',
       '{"version":99,"blocks":[]}',
       '{"version":2,"blocks":[{"id":"x","type":"nope"}]}',
       '{"version":2,"blocks":[{"id":"x","type":"move"},{"id":"x","type":"move"}]}',

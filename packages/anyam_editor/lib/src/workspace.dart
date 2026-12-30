@@ -318,21 +318,45 @@ class Workspace extends ChangeNotifier implements Turtle {
     solved = false;
     notifyListeners();
   }
-  (double, double)? _point(dynamic at) => at == null
-      ? null
-      : ((at[0] as num).toDouble(), (at[1] as num).toDouble());
-  void edit(String id, String key, String value) => _commit(
-      _map(
-          blocks,
-          (b) => b.id == id
-              ? b.copyWith(values: {...b.values, key: value})
-              : b),
-      edit: '$id.$key');
-  String encode() => jsonEncode({
-        'format': 'anyam.workspace',
-        'version': workspaceSchemaVersion,
-        'blocks': [for (final b in blocks) b.toJson()]
-      });
+  (double, double)? _point(dynamic at) {
+    if (at == null) return null;
+    if (at is! List ||
+        at.length != 2 ||
+        at.any((v) => v is! num || !v.isFinite)) {
+      throw const FormatException('A block position must be two numbers.');
+    }
+    return ((at[0] as num).toDouble(), (at[1] as num).toDouble());
+  }
+
+  /// Rejects structures that the editor cannot draw or run.
+  void _checkShape(String type, Map<String, String> values,
+      Map<String, List<Block>> slots, Map<String, Block> inputs) {
+    final def = type == stackType ? null : registry[type];
+    Never bad(String why) => throw FormatException('Block "$type" $why');
+    for (final e in slots.entries) {
+      final known = def?.slots.contains(e.key) ?? e.key == 'body';
+      if (!known && e.value.isNotEmpty) bad('has no "${e.key}" section.');
+      for (final child in e.value) {
+        if (_kind(child) != 'statement') bad('cannot contain "${child.type}".');
+      }
+    }
+    for (final e in inputs.entries) {
+      final socket = def != null && def.defaults.containsKey(e.key)
+          ? def.socket(e.key)
+          : null;
+      if (socket == null) bad('has no "${e.key}" input.');
+      if (_kind(e.value) != socket) {
+        bad('cannot use "${e.value.type}" as "${e.key}".');
+      }
+    }
+    def?.options.forEach((key, allowed) {
+      final value = values[key];
+      if (value != null && !allowed.contains(value)) {
+        bad('has no "$value" choice for "$key".');
+      }
+    });
+  }
+
   Block _decode(dynamic json, Set<String> seenIds, {required bool requireIds}) {
     if (json is! Map) throw const FormatException('A block must be a JSON object.');
     final type = json['type'];
@@ -347,6 +371,10 @@ class Workspace extends ChangeNotifier implements Turtle {
     final rawValues = json['values'];
     if (rawValues != null && rawValues is! Map) {
       throw const FormatException('Block values must be an object.');
+    }
+    if (rawValues is Map &&
+        rawValues.entries.any((e) => e.key is! String || e.value is! String)) {
+      throw FormatException('Block "$type": every value must be text.');
     }
     final values = <String, String>{
       if (rawValues is Map)
@@ -396,6 +424,7 @@ class Workspace extends ChangeNotifier implements Turtle {
       values.removeWhere((key, _) => moved.contains(key));
     }
     if (type == stackType) slots.putIfAbsent('body', () => <Block>[]);
+    _checkShape(type, values, slots, inputs);
     if (type != stackType) {
       final def = registry[type];
       for (final slot in def.slots) {
@@ -421,10 +450,16 @@ class Workspace extends ChangeNotifier implements Turtle {
     final rawBlocks = decoded['blocks'];
     if (rawBlocks is! List) throw const FormatException('Project blocks must be a list.');
     final ids = <String>{};
-    return [
+    final blocks = [
       for (final block in rawBlocks)
         _decode(block, ids, requireIds: version >= 2)
     ];
+    for (final b in blocks) {
+      if (b.at == null && !const {'statement', 'event'}.contains(_kind(b))) {
+        throw FormatException('Block "${b.type}" cannot be part of the script.');
+      }
+    }
+    return blocks;
   }
   void open(String raw) {
     try {
@@ -492,7 +527,14 @@ class Workspace extends ChangeNotifier implements Turtle {
   }
 
   Future<void> openProject(String name) async {
-    final raw = _readAll(await SharedPreferences.getInstance())[name];
+    final String? raw;
+    try {
+      raw = _readAll(await SharedPreferences.getInstance())[name];
+    } catch (_) {
+      error = 'Saved projects could not be read.';
+      notifyListeners();
+      return;
+    }
     if (raw == null) return;
     stop();
     open(raw);
