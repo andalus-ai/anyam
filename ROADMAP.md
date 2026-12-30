@@ -85,7 +85,8 @@ This roadmap is a sequencing proposal, not a release-date commitment. It favors 
 
 ## Phase 6 — Extension ecosystem
 
-- [ ] Define extension IDs, versioning, and compatibility policy.
+- [x] Define runtime-operation effect classes, determinism declarations, and semantic-version compatibility for checkpoint reuse.
+- [ ] Define package-level extension IDs, versioning, and compatibility policy.
 - [ ] Specify and validate an extension manifest.
 - [ ] Add registration collision and dependency-cycle checks.
 - [ ] Publish a small extension authoring SDK/example.
