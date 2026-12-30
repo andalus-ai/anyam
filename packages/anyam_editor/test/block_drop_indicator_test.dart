@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:anyam_core/anyam_core.dart';
@@ -99,6 +99,7 @@ void main() {
       ProviderScope(
         overrides: [workspace.overrideWith((ref) => ws)],
         child: MaterialApp(
+          builder: (_, child) => Material(child: child),
           home: Column(
             children: [
               Draggable<Block>(

@@ -45,7 +45,8 @@ void main() {
         const Offset(1600, 1200),
       );
 
-      expect(topLeft.dx, closeTo(16, 0.001));
+      // Height limits the scale, so the spare width is split between both sides.
+      expect(topLeft.dx, closeTo((800 - 1600 * (568 / 1200)) / 2, 0.001));
       expect(topLeft.dy, closeTo(16, 0.001));
       expect(bottomRight.dx, lessThanOrEqualTo(784.001));
       expect(bottomRight.dy, lessThanOrEqualTo(584.001));
