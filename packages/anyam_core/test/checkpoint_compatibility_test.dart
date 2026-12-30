@@ -221,6 +221,72 @@ void main() {
           CheckpointCompatibilityReason.activeLoopStructureChanged);
     });
 
+    test('accepts and rebases loop traces after the PC jumps backward', () {
+      final oldProgram = compiler.compile([
+        Repeat('old-loop', NumLit(2), [
+          Move('old-move', NumLit(1)),
+        ]),
+      ]);
+      final machine = AnyamMachine(oldProgram, _NoopTurtle());
+      machine.step(); // loopEnter
+      machine.step(); // move
+      machine.step(); // loopNext jumps back to the body
+      final snapshot = machine.snapshot();
+      final newProgram = compiler.compile([
+        Repeat('new-loop', NumLit(2), [
+          Move('new-move', NumLit(1)),
+        ]),
+      ]);
+
+      final proof = analyzer.analyze(
+        oldProgram: oldProgram,
+        newProgram: newProgram,
+        snapshot: snapshot,
+      );
+      final rebased = analyzer.rebaseSnapshot(
+        proof: proof,
+        oldProgram: oldProgram,
+        newProgram: newProgram,
+        snapshot: snapshot,
+      );
+
+      expect(proof.isCompatible, isTrue);
+      expect(rebased, isNotNull);
+      expect(rebased!.programCounter, 1);
+      expect(rebased.trace.map((event) => event.blockId), [
+        'new-loop',
+        'new-move',
+        'new-loop',
+      ]);
+      expect(rebased.loopFrames.single.blockId, 'new-loop');
+    });
+
+    test('rejects edits anywhere in an active loop body', () {
+      final oldProgram = compiler.compile([
+        Repeat('loop', NumLit(2), [
+          Move('move', NumLit(1)),
+          Turn('turn', NumLit(90)),
+        ]),
+      ]);
+      final machine = AnyamMachine(oldProgram, _NoopTurtle())..step();
+      final newProgram = compiler.compile([
+        Repeat('loop', NumLit(2), [
+          Move('move', NumLit(1)),
+          Turn('turn', NumLit(180)),
+        ]),
+      ]);
+
+      final result = analyzer.analyze(
+        oldProgram: oldProgram,
+        newProgram: newProgram,
+        snapshot: machine.snapshot(),
+      );
+
+      expect(result.isCompatible, isFalse);
+      expect(result.reason,
+          CheckpointCompatibilityReason.activeLoopStructureChanged);
+    });
+
     test('rejects a snapshot that belongs to another old program', () {
       final oldProgram = compiler.compile([Move('old', NumLit(1))]);
       final otherProgram = compiler.compile([Move('other', NumLit(1))]);
