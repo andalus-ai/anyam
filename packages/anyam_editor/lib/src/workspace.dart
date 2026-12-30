@@ -89,7 +89,30 @@ class Workspace extends ChangeNotifier implements Turtle {
   List<Block> get blocks => List.unmodifiable(_blocks);
   set blocks(List<Block> value) {
     _blocks = List.of(value);
+    _pruneSourceBreakpoints();
     _invalidateExecutionHistory();
+  }
+
+  bool _containsBlockId(Iterable<Block> blocks, String id) {
+    for (final block in blocks) {
+      if (block.id == id ||
+          _containsBlockId(block.inputs.values, id)) {
+        return true;
+      }
+      for (final slot in block.slots.values) {
+        if (_containsBlockId(slot, id)) return true;
+      }
+    }
+    return false;
+  }
+
+  void _pruneSourceBreakpoints() {
+    final removed = _sourceBreakpoints.keys
+        .where((id) => !_containsBlockId(_blocks, id))
+        .toList();
+    for (final id in removed) {
+      _sourceBreakpoints.remove(id);
+    }
   }
 
   void _invalidateExecutionHistory() {
@@ -642,7 +665,11 @@ class Workspace extends ChangeNotifier implements Turtle {
   /// Add a source breakpoint for a block in the current workspace.
   bool addSourceBreakpoint(String blockId) {
     final id = blockId.trim();
-    if (id.isEmpty || _sourceBreakpoints.containsKey(id)) return false;
+    if (id.isEmpty ||
+        !_containsBlockId(_blocks, id) ||
+        _sourceBreakpoints.containsKey(id)) {
+      return false;
+    }
     _sourceBreakpoints[id] = SourceBreakpoint(blockId: id);
     notifyListeners();
     return true;
