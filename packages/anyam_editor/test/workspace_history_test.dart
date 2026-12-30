@@ -353,6 +353,25 @@ void main() {
     expect(workspace.runtimeTrace.last.blockId, 'turn-later');
   });
 
+  test('editing an active loop body falls back to full invalidation', () async {
+    workspace.blocks = [
+      Block('repeat', 'repeat', const {'count': '2'}, {
+        'body': [
+          Block('inside', 'move', const {'steps': '1'}),
+        ],
+      }),
+    ];
+    await workspace.run();
+    workspace.selectTraceEvent(0); // checkpoint immediately inside the loop
+    expect(workspace.executionFrames.first.kind, 'loop');
+
+    workspace.edit('inside', 'steps', '2');
+
+    expect(workspace.historyLength, 0);
+    expect(workspace.runtimeSnapshot, isNull);
+    expect(workspace.pos, Offset.zero);
+  });
+
   test('renaming source IDs preserves history and refreshes trace IDs', () async {
     workspace.blocks = [
       Block('old-move-id', 'move', const {'steps': '5'}),
