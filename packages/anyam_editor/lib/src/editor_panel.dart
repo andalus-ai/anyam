@@ -709,10 +709,11 @@ class _ExecutionInspector extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final failure = diagnostic;
-    return Container(
+    return Material(
+      color: failure == null ? colors.surfaceContainerHighest : colors.errorContainer,
+      child: Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-      color: failure == null ? colors.surfaceContainerHighest : colors.errorContainer,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -842,6 +843,7 @@ class _ExecutionInspector extends StatelessWidget {
           ],
         ],
       ),
+    ),
     );
   }
 }
