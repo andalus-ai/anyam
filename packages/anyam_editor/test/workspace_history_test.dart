@@ -267,6 +267,42 @@ void main() {
     expect(workspace.watchedValues, isEmpty);
   });
 
+  test('source breakpoints pause before a block and can be disabled or removed', () async {
+    workspace.blocks = [
+      Block('move-before-breakpoint', 'move', const {'steps': '10'}),
+      Block('turn-at-breakpoint', 'turn', const {'degrees': '90'}),
+    ];
+
+    expect(workspace.addSourceBreakpoint('turn-at-breakpoint'), isTrue);
+    expect(workspace.addSourceBreakpoint('turn-at-breakpoint'), isFalse);
+    expect(workspace.sourceBreakpoints.single.enabled, isTrue);
+
+    final execution = workspace.run();
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+
+    expect(workspace.running, isTrue);
+    expect(workspace.executionPaused, isTrue);
+    expect(workspace.runtimeTrace.map((event) => event.blockId), [
+      'move-before-breakpoint',
+    ]);
+    expect(workspace.pos.dx, closeTo(10, 0.000001));
+    expect(workspace.heading, 0);
+
+    workspace.setSourceBreakpointEnabled('turn-at-breakpoint', false);
+    expect(workspace.sourceBreakpoints.single.enabled, isFalse);
+    workspace.resumeExecution();
+    await execution;
+
+    expect(workspace.runtimeTrace.map((event) => event.blockId), [
+      'move-before-breakpoint',
+      'turn-at-breakpoint',
+    ]);
+    expect(workspace.heading, 90);
+
+    workspace.removeSourceBreakpoint('turn-at-breakpoint');
+    expect(workspace.sourceBreakpoints, isEmpty);
+  });
+
   test('numeric conditional breakpoints pause only when a variable changes to a match', () async {
     workspace.blocks = [
       Block('initialize-count', 'assign', const {'value': '0'}),
