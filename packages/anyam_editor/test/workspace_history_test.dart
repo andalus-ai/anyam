@@ -267,6 +267,40 @@ void main() {
     expect(workspace.watchedValues, isEmpty);
   });
 
+  test('numeric conditional breakpoints pause only when a variable changes to a match', () async {
+    workspace.blocks = [
+      Block('initialize-count', 'assign', const {'value': '0'}),
+      Block('repeat-five', 'repeat', const {'count': '5'}, {
+        'body': [
+          Block('increment-count', 'assign', const {'value': 'count + 1'}),
+          Block('move-after-increment', 'move', const {'steps': '1'}),
+        ],
+      }),
+    ];
+
+    expect(workspace.addVariableBreakpoint(' count == 3 '), isTrue);
+    expect(workspace.addVariableBreakpoint('count == 3'), isFalse);
+    expect(workspace.addVariableBreakpoint('count >= 3; throw'), isFalse);
+    expect(workspace.addVariableBreakpoint('count == double.infinity'), isFalse);
+    expect(workspace.variableBreakpoints.single.expression, 'count == 3');
+
+    final execution = workspace.run();
+    await Future<void>.delayed(const Duration(milliseconds: 1800));
+
+    expect(workspace.running, isTrue);
+    expect(workspace.executionPaused, isTrue);
+    expect(workspace.variables['count'], 3);
+    expect(workspace.runtimeTrace.last.blockId, 'increment-count');
+
+    workspace.resumeExecution();
+    await execution;
+    expect(workspace.variables['count'], 5);
+    expect(workspace.runtimeTrace.where((event) => event.blockId == 'move-after-increment'), hasLength(5));
+
+    workspace.removeVariableBreakpoint('count == 3');
+    expect(workspace.variableBreakpoints, isEmpty);
+  });
+
   test('variable changes are derived for the selected instruction boundary', () async {
     workspace.blocks = [
       Block('set-count', 'assign', const {'value': '7'}),
