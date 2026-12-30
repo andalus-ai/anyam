@@ -69,8 +69,9 @@ void main() {
     workspace.floatSelected(a, 56, 32, ['a', 'b']);
 
     expect(workspace.blocks, hasLength(2));
-    expect(workspace.blocks.first.at, (56.0, 32.0));
-    expect(workspace.blocks.last.at, (120.0, 96.0));
+    // The dragged block comes to the front, as a single drag does.
+    expect(workspace.blocks.first.at, (120.0, 96.0));
+    expect(workspace.blocks.last.at, (56.0, 32.0));
 
     workspace.undo();
     expect(workspace.blocks.map((block) => block.id), ['a', 'b']);

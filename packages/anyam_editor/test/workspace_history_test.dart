@@ -326,8 +326,8 @@ void main() {
     workspace.blocks = [Block('move-east', 'move', const {'steps': '5'})];
     final view = workspace.blocks;
 
-    expect(() => view.add(Block('turn', 'turn')), throwsUnsupportedError);
-    expect(() => view[0] = Block('turn', 'turn'), throwsUnsupportedError);
+    expect(() => view.add(Block('turn', 'turn', const {})), throwsUnsupportedError);
+    expect(() => view[0] = Block('turn', 'turn', const {}), throwsUnsupportedError);
     expect(workspace.blocks.single.id, 'move-east');
   });
 }
