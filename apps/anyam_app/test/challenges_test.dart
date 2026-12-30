@@ -1,4 +1,5 @@
 import 'package:anyam_app/extensions.dart';
+import 'package:anyam_codegen/anyam_codegen.dart';
 import 'package:anyam_core/anyam_core.dart';
 import 'package:anyam_editor/anyam_editor.dart';
 import 'package:anyam_lessons/anyam_lessons.dart';
@@ -35,8 +36,16 @@ void main() {
 
   Future<bool> solves(Challenge challenge, List<Block> blocks) async {
     final ws = Workspace(appRegistry());
-    await Interpreter(ws, (_) async => true, ws.registry.ops)
-        .run(ws.registry.compile(blocks).body);
+    // The same engine the app runs.
+    final program = ws.registry.compile(blocks);
+    final machine = AnyamMachine(
+        BytecodeCompiler().compile(program.body), ws,
+        ops: ws.registry.ops);
+    expect(machine.run(), MachineStatus.completed);
+    for (final language in targets.keys) {
+      expect(() => generate(program, language, ws.registry.ops), returnsNormally,
+          reason: language);
+    }
     return challenge.matches([
       for (final (a, c) in ws.lines) ((a.dx, a.dy), (c.dx, c.dy))
     ]);

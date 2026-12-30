@@ -403,10 +403,11 @@ class AnyamTurtle extends CustomPainter {
     final radians = _heading * math.pi / 180;
     _x += math.cos(radians) * distance;
     _y += math.sin(radians) * distance;
-    _path.lineTo(_x, _y);
+    penDown ? _path.lineTo(_x, _y) : _path.moveTo(_x, _y);
   }
+  bool penDown = true;
   void turn(num degrees) { _heading += degrees; }
-  void reset() { _path.reset(); _x = 0; _y = 0; _heading = 0; _path.moveTo(0, 0); }
+  void reset() { penDown = true; _path.reset(); _x = 0; _y = 0; _heading = 0; _path.moveTo(0, 0); }
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();

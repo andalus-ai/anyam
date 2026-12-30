@@ -11,6 +11,7 @@ class LooksExtension implements AnyamExtension {
       'Python': 'print({{value}})',
       'JavaScript': 'console.log({{value}});',
       'Dart': 'print({{value}});',
+      'Flutter': 'debugPrint(({{value}}).toString());',
     }));
     r.register(BlockDef('say', 'Say {value}', 'stack', 0xFF00796B,
         {'value': '1'},

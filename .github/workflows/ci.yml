@@ -46,3 +46,20 @@ jobs:
           { flutter pub get && flutter analyze && flutter test; } 2>&1 | tee out.txt ||
             { echo "::error::$({ grep -m3 -A30 'EXCEPTION CAUGHT' out.txt; grep -E '\[E\]|^❌|::group::❌|warning •|error •|tests passed' out.txt; tail -n 8 out.txt; } | head -n 60 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
       - run: flutter build web
+
+  test-packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable}
+      - name: test editor, lessons and extensions
+        shell: bash
+        run: |
+          failed=""
+          for p in packages/anyam_editor packages/anyam_lessons extensions/*; do
+            (cd "$p" && flutter pub get && flutter test -r expanded) > out.txt 2>&1 && continue
+            failed="$failed $p"
+            echo "::error::$p%0A$({ grep -E -A8 '\[E\]|Error:|^ *error' out.txt || tail -n 15 out.txt; } | head -n 30 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+          done
+          test -z "$failed"
