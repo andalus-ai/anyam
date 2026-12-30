@@ -329,6 +329,121 @@ void main() {
       expect(result.reason,
           CheckpointCompatibilityReason.executedPrefixChanged);
     });
+
+    test('accepts unchanged deterministic pure custom operations with a version', () {
+      final program = compiler.compile([
+        Custom('custom', 'example.pure', {'value': NumLit(1)}),
+        Move('after', NumLit(2)),
+      ]);
+      final operation = Op(
+        (_, __) {},
+        const {},
+        semanticVersion: '1.0.0',
+        effect: OpEffect.pure,
+        deterministic: true,
+      );
+      final machine = AnyamMachine(
+        program,
+        _NoopTurtle(),
+        ops: {'example.pure': operation},
+      )..step();
+
+      final result = analyzer.analyze(
+        oldProgram: program,
+        newProgram: program,
+        snapshot: machine.snapshot(),
+        oldOperations: {'example.pure': operation},
+        newOperations: {'example.pure': operation},
+      );
+
+      expect(result.isCompatible, isTrue);
+    });
+
+    test('rejects custom operations without an explicit pure contract', () {
+      final program = compiler.compile([
+        Custom('custom', 'example.unknown', {'value': NumLit(1)}),
+      ]);
+      final operation = Op((_, __) {}, const {});
+      final machine = AnyamMachine(
+        program,
+        _NoopTurtle(),
+        ops: {'example.unknown': operation},
+      )..step();
+
+      final result = analyzer.analyze(
+        oldProgram: program,
+        newProgram: program,
+        snapshot: machine.snapshot(),
+        oldOperations: {'example.unknown': operation},
+        newOperations: {'example.unknown': operation},
+      );
+
+      expect(result.isCompatible, isFalse);
+      expect(result.reason,
+          CheckpointCompatibilityReason.customOperationSemanticsUnknown);
+    });
+
+    test('rejects custom operations when semantic versions differ', () {
+      final program = compiler.compile([
+        Custom('custom', 'example.versioned', {'value': NumLit(1)}),
+      ]);
+      Op operation(String version) => Op(
+            (_, __) {},
+            const {},
+            semanticVersion: version,
+            effect: OpEffect.pure,
+            deterministic: true,
+          );
+      final oldOperation = operation('1.0.0');
+      final newOperation = operation('2.0.0');
+      final machine = AnyamMachine(
+        program,
+        _NoopTurtle(),
+        ops: {'example.versioned': oldOperation},
+      )..step();
+
+      final result = analyzer.analyze(
+        oldProgram: program,
+        newProgram: program,
+        snapshot: machine.snapshot(),
+        oldOperations: {'example.versioned': oldOperation},
+        newOperations: {'example.versioned': newOperation},
+      );
+
+      expect(result.isCompatible, isFalse);
+      expect(result.reason,
+          CheckpointCompatibilityReason.customOperationSemanticsUnknown);
+    });
+
+    test('rejects versioned custom operations that declare external effects', () {
+      final program = compiler.compile([
+        Custom('custom', 'example.external', {'value': NumLit(1)}),
+      ]);
+      final operation = Op(
+        (_, __) {},
+        const {},
+        semanticVersion: '1.0.0',
+        effect: OpEffect.external,
+        deterministic: true,
+      );
+      final machine = AnyamMachine(
+        program,
+        _NoopTurtle(),
+        ops: {'example.external': operation},
+      )..step();
+
+      final result = analyzer.analyze(
+        oldProgram: program,
+        newProgram: program,
+        snapshot: machine.snapshot(),
+        oldOperations: {'example.external': operation},
+        newOperations: {'example.external': operation},
+      );
+
+      expect(result.isCompatible, isFalse);
+      expect(result.reason,
+          CheckpointCompatibilityReason.customOperationSemanticsUnknown);
+    });
   });
 }
 
