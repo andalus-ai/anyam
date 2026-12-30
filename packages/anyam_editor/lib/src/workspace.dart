@@ -951,6 +951,7 @@ class Workspace extends ChangeNotifier implements Turtle {
     _executionPaused = false;
     _singleStepBudget = null;
     _stepOverEndExclusive = null;
+    _sourceBreakpointSkipPc = null;
     _program = null;
     try {
       _program = registry.compile(blocks);
