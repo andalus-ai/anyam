@@ -54,8 +54,8 @@ jobs:
           { flutter create --project-name export_check "$out" && rm -rf "$out/test" &&
             dart run tool/export_check.dart "$out" &&
             node --check "$out/main.js" && python3 -m py_compile "$out/main.py" &&
-            (cd "$out" && flutter analyze --no-fatal-infos --no-fatal-warnings); } 2>&1 | tee export.txt ||
-            { echo "::error::$(grep -E -i 'error|exception' export.txt | head -n 30 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
+            (cd "$out" && flutter analyze --no-fatal-infos --no-fatal-warnings && flutter test); } 2>&1 | tee export.txt ||
+            { echo "::error::$(grep -E -i -A6 'error|exception|Expected' export.txt | head -n 30 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
 
   test-packages:
     runs-on: ubuntu-latest

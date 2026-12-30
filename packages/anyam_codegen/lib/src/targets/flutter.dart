@@ -9,6 +9,7 @@ const flutterTarget = Target({
   'if': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nif (runtime.recordDecision('{{blockId}}', '{{c}}', ({{c}}), controller.steps)) {\n{{body}}\n}",
   'else': 'else {\n{{body}}\n}',
   'visit': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');",
+  'event': 'Future<void> on_{{name}}() async {\n{{body}}\n}\ncontroller.onClicked = on_{{name}};',
   'decl': "  num v_{{name}} = 0;\nruntime.variables['{{name}}'] = v_{{name}};",
   'program': r'''
 import 'dart:async';
@@ -37,8 +38,16 @@ class _AnyamProgramState extends State<AnyamProgram> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _run({bool singleStep = false}) =>
-      controller.start(() => _execute(runtime, controller), singleStep: singleStep);
+  Future<void> _run({bool singleStep = false}) {
+    controller.onClicked = null;
+    return controller.start(() => _execute(runtime, controller), singleStep: singleStep);
+  }
+
+  // Taps are ignored while a script runs, and before Run.
+  void _clickStage() {
+    final handler = controller.onClicked;
+    if (handler != null && !controller.isActive) controller.start(handler);
+  }
 
   @override
   void dispose() {
@@ -70,6 +79,7 @@ class _AnyamProgramState extends State<AnyamProgram> {
           ),
           TextButton(onPressed: () {
             controller.reset();
+            controller.onClicked = null;
             runtime.reset();
             setState(() {});
           }, child: const Text('Reset')),
@@ -125,8 +135,11 @@ class _AnyamProgramState extends State<AnyamProgram> {
             title: Text(controller.diagnostic!.message),
             subtitle: Text(controller.diagnostic!.code + ' • ' + (controller.diagnostic!.blockId ?? 'unknown block')),
           ),
-        Expanded(flex: 3, child: Center(child: CustomPaint(
-          painter: runtime.turtle, size: const Size(640, 480),
+        Expanded(flex: 3, child: Center(child: GestureDetector(
+          key: const Key('stage'),
+          behavior: HitTestBehavior.opaque,
+          onTap: _clickStage,
+          child: CustomPaint(painter: runtime.turtle, size: const Size(640, 480)),
         ))),
         const Divider(height: 1),
         Expanded(flex: 2, child: ListView.builder(
@@ -180,6 +193,7 @@ class AnyamExecutionController extends ChangeNotifier {
   bool _pauseAfterStep = false;
   int steps = 0;
   String? currentBlockId;
+  Future<void> Function()? onClicked; // set by a run with a click script
   AnyamRuntimeDiagnostic? diagnostic;
   static const int maxSteps = 5000;
 
@@ -422,4 +436,4 @@ class AnyamTurtle extends CustomPainter {
   bool shouldRepaint(covariant AnyamTurtle oldDelegate) => true;
 }
 ''',
-}, '  ', indentBody: false, supportedFeatures: {CodegenFeature.movement, CodegenFeature.variables, CodegenFeature.binaryExpressions, CodegenFeature.conditionals, CodegenFeature.repeat, CodegenFeature.customOperations});
+}, '  ', indentBody: false, supportedFeatures: {CodegenFeature.movement, CodegenFeature.variables, CodegenFeature.binaryExpressions, CodegenFeature.conditionals, CodegenFeature.repeat, CodegenFeature.customOperations, CodegenFeature.eventHandlers});

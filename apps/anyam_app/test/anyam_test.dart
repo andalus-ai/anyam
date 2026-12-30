@@ -1,3 +1,5 @@
+// These tests cover the deprecated Interpreter on purpose until it is removed.
+// ignore_for_file: deprecated_member_use
 import 'dart:convert';
 
 import 'package:anyam_app/extensions.dart';

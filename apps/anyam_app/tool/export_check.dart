@@ -22,6 +22,8 @@ void main(List<String> args) {
     }),
   ]);
   Directory('$out/bin').createSync(recursive: true);
+  Directory('$out/test').createSync(recursive: true);
+  File('$out/test/click_test.dart').writeAsStringSync(_clickTest);
   const files = {
     'Flutter': 'lib/main.dart',
     'Dart': 'bin/program.dart',
@@ -31,9 +33,38 @@ void main(List<String> args) {
   for (final MapEntry(key: language, value: path) in files.entries) {
     File('$out/$path')
         .writeAsStringSync(generate(
-        // The Flutter target has no event handlers yet and rejects them.
-        language == 'Flutter' ? Program(program.body) : program,
+        program,
         language,
         registry.ops));
   }
 }
+
+/// Runs inside the exported app: block `b` is the click script.
+const _clickTest = '''
+import 'package:export_check/main.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  testWidgets('a stage tap runs the click script after Run', (t) async {
+    t.view.physicalSize = const Size(1000, 1800);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(const AnyamProgram());
+
+    Future<void> tap(Finder target) async {
+      await t.tap(target);
+      for (var i = 0; i < 30; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await tap(find.byKey(const Key('stage')));
+    expect(find.text('b'), findsNothing);
+    await tap(find.text('Run'));
+    expect(find.text('b'), findsNothing);
+    await tap(find.byKey(const Key('stage')));
+    expect(find.text('b'), findsOneWidget);
+  });
+}
+''';
