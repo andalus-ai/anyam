@@ -110,6 +110,35 @@ class CheckpointCompatibilityAnalyzer {
       }
     }
 
+    List<int> activeLoopStarts(BytecodeProgram program) {
+      if (pc >= program.instructions.length) return const [];
+      return [
+        for (final span in program.instructions[pc].sourceSpans)
+          if (span.start < program.instructions.length &&
+              program.instructions[span.start].op == BytecodeOp.loopEnter)
+            span.start,
+      ];
+    }
+
+    final oldActiveLoops = activeLoopStarts(oldProgram);
+    final newActiveLoops = activeLoopStarts(newProgram);
+    final snapshotActiveLoops =
+        snapshot.loopFrames.map((frame) => frame.loopStart).toList();
+    if (oldActiveLoops.length != newActiveLoops.length ||
+        oldActiveLoops.length != snapshotActiveLoops.length) {
+      return CheckpointCompatibility.incompatible(
+        CheckpointCompatibilityReason.activeLoopStructureChanged,
+      );
+    }
+    for (var index = 0; index < oldActiveLoops.length; index++) {
+      if (oldActiveLoops[index] != newActiveLoops[index] ||
+          oldActiveLoops[index] != snapshotActiveLoops[index]) {
+        return CheckpointCompatibility.incompatible(
+          CheckpointCompatibilityReason.activeLoopStructureChanged,
+        );
+      }
+    }
+
     final loopMapping = <int, int>{};
     final seenLoops = <int>{};
     var previousLoopEnd = oldProgram.instructions.length;
