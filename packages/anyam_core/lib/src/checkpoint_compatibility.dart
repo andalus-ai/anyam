@@ -151,6 +151,60 @@ class CheckpointCompatibilityAnalyzer {
       }
     }
 
+    // A loop can move the PC backwards after loopNext. Validate every
+    // instruction actually visited, not just the linear prefix before PC.
+    for (final event in snapshot.trace) {
+      if (event.pc < 0 ||
+          event.pc >= oldProgram.instructions.length ||
+          event.pc >= newProgram.instructions.length) {
+        return incompatible(CheckpointCompatibilityReason.invalidProgramCounter);
+      }
+      final oldInstruction = oldProgram.instructions[event.pc];
+      final newInstruction = newProgram.instructions[event.pc];
+      if (oldInstruction.op != event.op ||
+          oldInstruction.semanticFingerprint !=
+              newInstruction.semanticFingerprint) {
+        return incompatible(
+          CheckpointCompatibilityReason.executedPrefixChanged,
+        );
+      }
+      if (oldInstruction.op == BytecodeOp.custom) {
+        return incompatible(
+          CheckpointCompatibilityReason.customOperationSemanticsUnknown,
+        );
+      }
+    }
+
+    // While a loop frame is active, edits anywhere in that loop body are
+    // rejected—even if the edited instruction has not run in this iteration.
+    // This avoids resuming with a loop frame whose future control context has
+    // changed since the checkpoint was captured.
+    for (final start in snapshotActiveLoops) {
+      final oldEnd = oldProgram.instructions[start].jumpTarget;
+      final newEnd = newProgram.instructions[start].jumpTarget;
+      if (oldEnd == null ||
+          newEnd != oldEnd ||
+          oldEnd > oldProgram.instructions.length ||
+          newEnd > newProgram.instructions.length) {
+        return incompatible(
+          CheckpointCompatibilityReason.activeLoopStructureChanged,
+        );
+      }
+      for (var index = start; index < oldEnd; index++) {
+        if (oldProgram.instructions[index].semanticFingerprint !=
+            newProgram.instructions[index].semanticFingerprint) {
+          return incompatible(
+            CheckpointCompatibilityReason.activeLoopStructureChanged,
+          );
+        }
+        if (oldProgram.instructions[index].op == BytecodeOp.custom) {
+          return incompatible(
+            CheckpointCompatibilityReason.customOperationSemanticsUnknown,
+          );
+        }
+      }
+    }
+
     final loopMapping = <int, int>{};
     final seenLoops = <int>{};
     var previousLoopEnd = oldProgram.instructions.length;
@@ -211,9 +265,7 @@ class CheckpointCompatibilityAnalyzer {
 
     final rebasedTrace = <MachineTraceEvent>[];
     for (final event in snapshot.trace) {
-      if (event.pc < 0 ||
-          event.pc >= proof.programCounter! ||
-          event.pc >= newProgram.instructions.length) {
+      if (event.pc < 0 || event.pc >= newProgram.instructions.length) {
         return null;
       }
       final instruction = newProgram.instructions[event.pc];
