@@ -13,6 +13,19 @@ final workspace = ChangeNotifierProvider<Workspace>(
 const stackType = '_stack';
 const workspaceSchemaVersion = 2;
 
+/// A numeric variable's transition across one VM instruction boundary.
+class VariableChange {
+  const VariableChange({
+    required this.name,
+    required this.previousValue,
+    required this.value,
+  });
+
+  final String name;
+  final num? previousValue;
+  final num? value;
+}
+
 class _WorkspaceCheckpoint {
   const _WorkspaceCheckpoint({
     required this.machine,
@@ -603,6 +616,27 @@ class Workspace extends ChangeNotifier implements Turtle {
 
   void removeVariableWatch(String name) {
     if (_watchedVariables.remove(name)) notifyListeners();
+  }
+
+  /// Variable mutations made by the instruction at the selected history
+  /// cursor. Empty at the initial checkpoint or when the instruction changed
+  /// no variables. Values are derived from adjacent immutable VM snapshots.
+  List<VariableChange> get currentVariableChanges {
+    if (_historyCursor <= 0 || _historyCursor >= _history.length) {
+      return const [];
+    }
+    final before = _history[_historyCursor - 1].machine.variables;
+    final after = _history[_historyCursor].machine.variables;
+    final names = {...before.keys, ...after.keys}.toList()..sort();
+    return List.unmodifiable([
+      for (final name in names)
+        if (before[name] != after[name])
+          VariableChange(
+            name: name,
+            previousValue: before[name],
+            value: after[name],
+          ),
+    ]);
   }
 
   /// Active nested source contexts at the current VM instruction boundary.
