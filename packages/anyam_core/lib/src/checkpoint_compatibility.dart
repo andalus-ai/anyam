@@ -31,7 +31,6 @@ enum CheckpointCompatibilityReason {
   executedPrefixChanged,
   activeLoopStructureChanged,
   customOperationSemanticsUnknown,
-  failedSnapshotCannotResume,
 }
 
 /// A proof result tied to the exact program pair and snapshot it analyzed.
