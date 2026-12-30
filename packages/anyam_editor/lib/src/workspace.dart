@@ -843,7 +843,6 @@ class Workspace extends ChangeNotifier implements Turtle {
       while (!_stop &&
           machine.status != MachineStatus.completed &&
           machine.status != MachineStatus.failed) {
-        final previousVariables = Map<String, num>.of(machine.variables);
         final traceLength = machine.trace.length;
         final status = machine.step();
         if (machine.trace.length > traceLength) {
@@ -972,6 +971,7 @@ class Workspace extends ChangeNotifier implements Turtle {
           notifyListeners();
           continue;
         }
+        final previousVariables = Map<String, num>.of(machine.variables);
         final traceLength = machine.trace.length;
         final status = machine.step();
         if (machine.trace.length > traceLength) {
@@ -988,6 +988,13 @@ class Workspace extends ChangeNotifier implements Turtle {
 
         _recordCheckpoint(machine);
         if (status == MachineStatus.paused) machine.resume();
+        if (status != MachineStatus.completed && status != MachineStatus.failed &&
+            _hasMatchingVariableBreakpoint(previousVariables, machine.variables)) {
+          _executionPaused = true;
+          _singleStepBudget = null;
+          _stepOverEndExclusive = null;
+          notifyListeners();
+        }
         if (status != MachineStatus.completed && status != MachineStatus.failed &&
             _hasMatchingVariableBreakpoint(previousVariables, machine.variables)) {
           _executionPaused = true;
