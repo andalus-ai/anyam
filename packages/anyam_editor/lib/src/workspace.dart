@@ -82,6 +82,8 @@ class Workspace extends ChangeNotifier implements Turtle {
         oldProgram: oldBytecode,
         newProgram: newBytecode,
         snapshot: checkpoint.machine,
+        oldOperations: _machine!.ops,
+        newOperations: registry.ops,
       );
       if (!proof.isCompatible) break;
       final rebased = analyzer.rebaseSnapshot(

@@ -1,6 +1,6 @@
 # ADR 0002: Source-aware checkpoint compatibility after edits
 
-- Status: Proposed
+- Status: Accepted
 - Date: 2026-12-30
 - Decision owners: Anyam maintainers
 
@@ -49,9 +49,10 @@ following hold:
    retained if an edit invalidates, duplicates, or changes the meaning of
    effects already applied to the host.
 6. **Compatible extension semantics.** Custom operations encountered in the
-   preserved prefix must have compatible registered implementations and
-   effect contracts. Unknown or version-changed operations make the
-   checkpoint incompatible.
+   preserved prefix must resolve in both program revisions to the same
+   registered semantic version and explicitly declare deterministic, pure
+   effects. Missing metadata, changed versions, workspace-state mutations,
+   and external effects make the checkpoint incompatible.
 
 If any condition cannot be established, discard the checkpoint and require a
 fresh run. Never silently coerce loop frames, rewrite a PC heuristically, or
@@ -77,6 +78,10 @@ The implementation should be layered:
    program signature.
 5. Integrate the proof into workspace edit/recompile flow. Keep full
    invalidation whenever compilation fails or compatibility is unknown.
+6. Give custom operations an explicit effect class, deterministic declaration,
+   and semantic version. Only deterministic pure operations with matching
+   versions may participate in checkpoint proofs. Workspace-state and external
+   effects remain rejected until a snapshot-participant contract exists.
 
 A compatibility result must be deterministic and side-effect free. It should
 be testable in `anyam_core` without Flutter or editor dependencies.
@@ -99,6 +104,11 @@ be testable in `anyam_core` without Flutter or editor dependencies.
 - Nested loops and conditionals: reject any ambiguous frame or target mapping.
 - Change/remove a custom operation implementation or its declared effect
   contract: reject.
+- Custom operation with no effect/version metadata: reject.
+- Deterministic pure custom operation with an identical semantic version:
+  accept when its instruction and arguments are unchanged.
+- Custom operation with a changed semantic version, workspace-state effect, or
+  external effect: reject.
 - Change only editor presentation metadata: preserve if it is not part of IR
   or bytecode semantics.
 - Failed compilation: retain no stale execution history.
@@ -118,8 +128,11 @@ Costs and constraints:
 - Some safe edits will initially force a rerun.
 - Stable source IDs and source spans remain useful for diagnostics, but cannot
   replace semantic instruction and control-flow comparison.
-- Host and extension effect contracts may need explicit version identities
-  before their checkpoints can be retained.
+- Extension authors are responsible for bumping semantic versions whenever
+  runtime meaning changes; incorrect declarations can invalidate the safety
+  guarantee.
+- Workspace-state and external effects remain incompatible until a future
+  snapshot-participant API can capture and restore them.
 - The first implementation is intentionally narrower than general live-edit
   debugging.
 

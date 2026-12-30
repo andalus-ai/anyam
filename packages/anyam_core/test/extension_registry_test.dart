@@ -126,6 +126,27 @@ void main() {
         throwsStateError,
       );
     });
+
+    test('legacy operations default to unknown checkpoint effects', () {
+      final operation = Op((_, __) {}, const {'Python': 'pulse()'});
+
+      expect(operation.effect, OpEffect.unknown);
+      expect(operation.deterministic, isFalse);
+      expect(operation.semanticVersion, isNull);
+      expect(operation.checkpointCompatible, isFalse);
+    });
+
+    test('explicit pure deterministic versioned operations are checkpoint-safe', () {
+      final operation = Op(
+        (_, __) {},
+        const {'Python': 'pulse()'},
+        semanticVersion: '1.2.0',
+        effect: OpEffect.pure,
+        deterministic: true,
+      );
+
+      expect(operation.checkpointCompatible, isTrue);
+    });
   });
 }
 

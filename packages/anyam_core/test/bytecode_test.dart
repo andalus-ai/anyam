@@ -257,6 +257,31 @@ void main() {
   });
 
   group('AnyamMachine', () {
+    test('captures an immutable operation registration per machine', () {
+      final original = Op((_, __) {}, const {},
+          semanticVersion: '1.0.0',
+          effect: OpEffect.pure,
+          deterministic: true);
+      final replacement = Op((_, __) {}, const {},
+          semanticVersion: '2.0.0',
+          effect: OpEffect.pure,
+          deterministic: true);
+      final operations = <String, Op>{'example.op': original};
+      final machine = AnyamMachine(
+        BytecodeCompiler().compile([]),
+        RecordingTurtle(),
+        ops: operations,
+      );
+
+      operations['example.op'] = replacement;
+
+      expect(machine.ops['example.op'], same(original));
+      expect(
+        () => machine.ops['example.other'] = original,
+        throwsUnsupportedError,
+      );
+    });
+
     test('completes an empty instruction stream without emitting a trace', () {
       final machine = AnyamMachine(BytecodeCompiler().compile([]), RecordingTurtle());
 
