@@ -59,12 +59,19 @@ void main() {
       }
     }
 
+    // The trace list builds rows lazily, so count entries, not visible text.
+    int entries() => t
+        .widget<ListView>(find.byType(ListView).last)
+        .childrenDelegate
+        .estimatedChildCount!;
+
     await tap(find.byKey(const Key('stage')));
-    expect(find.text('b'), findsNothing);
+    expect(entries(), 0);
     await tap(find.text('Run'));
-    expect(find.text('b'), findsNothing);
+    final afterRun = entries();
+    expect(afterRun, greaterThan(0));
     await tap(find.byKey(const Key('stage')));
-    expect(find.text('b'), findsOneWidget);
+    expect(entries(), afterRun + 1);
   });
 }
 ''';
