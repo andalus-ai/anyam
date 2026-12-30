@@ -328,6 +328,23 @@ class Workspace extends ChangeNotifier implements Turtle {
     return ((at[0] as num).toDouble(), (at[1] as num).toDouble());
   }
 
+  void edit(String id, String key, String value) => _commit(
+      _map(
+          blocks,
+          (b) => b.id == id
+              ? b.copyWith(values: {...b.values, key: value})
+              : b),
+      edit: '$id.$key');
+
+  String encode() => jsonEncode({
+        'format': 'anyam.workspace',
+        'version': workspaceSchemaVersion,
+        'blocks': [for (final b in blocks) b.toJson()]
+      });
+
+  String _kind(Block b) =>
+      b.type == stackType ? 'stack' : registry[b.type].kind;
+
   /// Rejects structures that the editor cannot draw or run.
   void _checkShape(String type, Map<String, String> values,
       Map<String, List<Block>> slots, Map<String, Block> inputs) {
