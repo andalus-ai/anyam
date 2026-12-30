@@ -66,6 +66,24 @@ void main() {
     expect(resumed.trace.last.blockId, 'new-turn');
   });
 
+  test('reports failed VM snapshots as non-resumable', () {
+    final program = compiler.compile([Move('move', NumLit(4))]);
+    final machine = AnyamMachine(
+      program,
+      _NoopTurtle(),
+      maxSteps: 0,
+    )..step();
+
+    final proof = analyzer.analyze(
+      oldProgram: program,
+      newProgram: program,
+      snapshot: machine.snapshot(),
+    );
+
+    expect(proof.isCompatible, isFalse);
+    expect(proof.reason, CheckpointCompatibilityReason.snapshotNotResumable);
+  });
+
   test('cannot apply a proof to a different snapshot instance', () {
     final oldProgram = compiler.compile([Move('move', NumLit(4))]);
     final newProgram = compiler.compile([Move('renamed', NumLit(4))]);
