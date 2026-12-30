@@ -477,19 +477,63 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
                                       child: GestureDetector(
                                     behavior: HitTestBehavior.translucent,
                                     onTap: () => _selectBlock(b.id),
-                                    child: Container(
-                                      decoration: _selectedBlockIds.contains(b.id)
-                                          ? BoxDecoration(
-                                              border: Border.all(
-                                                color: Theme.of(context).colorScheme.secondary,
-                                                width: 2,
+                                    child: Stack(
+                                      clipBehavior: Clip.none,
+                                      children: [
+                                        Container(
+                                          decoration: _selectedBlockIds.contains(b.id)
+                                              ? BoxDecoration(
+                                                  border: Border.all(
+                                                    color: Theme.of(context).colorScheme.secondary,
+                                                    width: 2,
+                                                  ),
+                                                  borderRadius: BorderRadius.circular(6),
+                                                )
+                                              : null,
+                                          child: b.type == stackType
+                                              ? LooseStack(b)
+                                              : BlockView(b),
+                                        ),
+                                        Positioned(
+                                          top: -12,
+                                          right: -12,
+                                          child: Material(
+                                            color: Colors.transparent,
+                                            child: IconButton(
+                                              tooltip: ws.isSourceBreakpointEnabled(b.id)
+                                                  ? 'Disable breakpoint on ${b.id}'
+                                                  : ws.hasSourceBreakpoint(b.id)
+                                                      ? 'Enable breakpoint on ${b.id}'
+                                                      : 'Add breakpoint on ${b.id}',
+                                              visualDensity: VisualDensity.compact,
+                                              constraints: const BoxConstraints(
+                                                minWidth: 30,
+                                                minHeight: 30,
                                               ),
-                                              borderRadius: BorderRadius.circular(6),
-                                            )
-                                          : null,
-                                      child: b.type == stackType
-                                          ? LooseStack(b)
-                                          : BlockView(b),
+                                              padding: EdgeInsets.zero,
+                                              onPressed: () {
+                                                if (ws.hasSourceBreakpoint(b.id)) {
+                                                  ws.setSourceBreakpointEnabled(
+                                                    b.id,
+                                                    !ws.isSourceBreakpointEnabled(b.id),
+                                                  );
+                                                } else {
+                                                  ws.addSourceBreakpoint(b.id);
+                                                }
+                                              },
+                                              icon: Icon(
+                                                Icons.circle,
+                                                size: 14,
+                                                color: ws.isSourceBreakpointEnabled(b.id)
+                                                    ? Theme.of(context).colorScheme.error
+                                                    : ws.hasSourceBreakpoint(b.id)
+                                                        ? Theme.of(context).colorScheme.outline
+                                                        : Theme.of(context).colorScheme.outlineVariant,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ),
                                       ),
                                     );
