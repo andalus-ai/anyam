@@ -353,6 +353,9 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
             watchedValues: ws.watchedValues,
             variableChanges: ws.currentVariableChanges,
             variableBreakpoints: ws.variableBreakpoints,
+            sourceBreakpoints: ws.sourceBreakpoints,
+            onSetSourceBreakpointEnabled: ws.setSourceBreakpointEnabled,
+            onRemoveSourceBreakpoint: ws.removeSourceBreakpoint,
             onAddBreakpoint: ws.addVariableBreakpoint,
             onRemoveBreakpoint: ws.removeVariableBreakpoint,
             onAddWatch: ws.addVariableWatch,
@@ -692,6 +695,9 @@ class _ExecutionInspector extends StatelessWidget {
     required this.watchedValues,
     required this.variableChanges,
     required this.variableBreakpoints,
+    required this.sourceBreakpoints,
+    required this.onSetSourceBreakpointEnabled,
+    required this.onRemoveSourceBreakpoint,
     required this.onAddBreakpoint,
     required this.onRemoveBreakpoint,
     required this.onAddWatch,
@@ -713,6 +719,9 @@ class _ExecutionInspector extends StatelessWidget {
   final Map<String, num?> watchedValues;
   final List<VariableChange> variableChanges;
   final List<VariableBreakpoint> variableBreakpoints;
+  final List<SourceBreakpoint> sourceBreakpoints;
+  final void Function(String, bool) onSetSourceBreakpointEnabled;
+  final ValueChanged<String> onRemoveSourceBreakpoint;
   final bool Function(String) onAddBreakpoint;
   final ValueChanged<String> onRemoveBreakpoint;
   final bool Function(String) onAddWatch;
@@ -860,6 +869,39 @@ class _ExecutionInspector extends StatelessWidget {
                   ),
               ],
             ),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(left: 8, bottom: 6),
+            dense: true,
+            title: Text('Source breakpoints · ${sourceBreakpoints.length}'),
+            children: [
+              if (sourceBreakpoints.isEmpty)
+                const Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text('Use the marker on a canvas block to add a breakpoint.'),
+                ),
+              for (final breakpoint in sourceBreakpoints)
+                Row(
+                  children: [
+                    Expanded(child: Text(breakpoint.blockId)),
+                    Checkbox(
+                      value: breakpoint.enabled,
+                      visualDensity: VisualDensity.compact,
+                      onChanged: (enabled) => onSetSourceBreakpointEnabled(
+                        breakpoint.blockId,
+                        enabled ?? false,
+                      ),
+                    ),
+                    IconButton(
+                      tooltip: 'Remove source breakpoint ${breakpoint.blockId}',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => onRemoveSourceBreakpoint(breakpoint.blockId),
+                      icon: const Icon(Icons.close, size: 16),
+                    ),
+                  ],
+                ),
+            ],
+          ),
           ExpansionTile(
             tilePadding: EdgeInsets.zero,
             childrenPadding: const EdgeInsets.only(left: 8, bottom: 6),
