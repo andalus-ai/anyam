@@ -31,6 +31,7 @@ enum CheckpointCompatibilityReason {
   executedPrefixChanged,
   activeLoopStructureChanged,
   customOperationSemanticsUnknown,
+  snapshotNotResumable,
 }
 
 /// A proof result tied to the exact program pair and snapshot it analyzed.
@@ -91,6 +92,10 @@ class CheckpointCompatibilityAnalyzer {
           _newProgramSignature: newProgram.signature,
           _snapshot: snapshot,
         );
+
+    if (snapshot.status == MachineStatus.failed) {
+      return incompatible(CheckpointCompatibilityReason.snapshotNotResumable);
+    }
 
     if (snapshot.programSignature != oldProgram.signature) {
       return incompatible(
