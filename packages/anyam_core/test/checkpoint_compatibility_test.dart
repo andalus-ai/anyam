@@ -5,15 +5,6 @@ void main() {
   const analyzer = CheckpointCompatibilityAnalyzer();
   final compiler = BytecodeCompiler();
 
-  MachineSnapshot checkpoint(List<Stmt> statements, {int steps = 0}) {
-    final program = compiler.compile(statements);
-    final machine = AnyamMachine(program, _NoopTurtle());
-    for (var i = 0; i < steps; i++) {
-      machine.step();
-    }
-    return machine.snapshot();
-  }
-
   group('CheckpointCompatibilityAnalyzer', () {
     test('accepts an identical program and maps active loop frames', () {
       final statements = <Stmt>[
@@ -164,7 +155,7 @@ void main() {
 
       expect(result.isCompatible, isFalse);
       expect(result.reason,
-          CheckpointCompatibilityReason.activeLoopStructureChanged);
+          CheckpointCompatibilityReason.executedPrefixChanged);
     });
 
     test('rejects a snapshot that belongs to another old program', () {
@@ -187,22 +178,23 @@ void main() {
     test('rejects custom operation changes in the executed prefix', () {
       final oldProgram = compiler.compile([
         Custom('custom', 'example.old', {'value': NumLit(1)}),
+        Move('after', NumLit(2)),
       ]);
-      final snapshot =
-          AnyamMachine(oldProgram, _NoopTurtle()).snapshot();
+      final machine = AnyamMachine(oldProgram, _NoopTurtle())..step();
       final newProgram = compiler.compile([
         Custom('custom', 'example.new', {'value': NumLit(1)}),
+        Move('after', NumLit(2)),
       ]);
 
       final result = analyzer.analyze(
         oldProgram: oldProgram,
         newProgram: newProgram,
-        snapshot: snapshot,
+        snapshot: machine.snapshot(),
       );
 
-      // PC zero means no instruction has executed; the edit is after the
-      // checkpoint boundary, so this empty-prefix checkpoint is reusable.
-      expect(result.isCompatible, isTrue);
+      expect(result.isCompatible, isFalse);
+      expect(result.reason,
+          CheckpointCompatibilityReason.executedPrefixChanged);
     });
   });
 }
