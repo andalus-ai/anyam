@@ -624,13 +624,42 @@ class Workspace extends ChangeNotifier implements Turtle {
   List<VariableBreakpoint> get variableBreakpoints =>
       List.unmodifiable(_variableBreakpoints.values);
 
-  /// Add a numeric condition such as `count >= 10`. Arbitrary code is never
-  /// evaluated; only a variable identifier, comparison operator and number are accepted.
+  /// Add a numeric condition such as count >= 10. No arbitrary code is evaluated.
   bool addVariableBreakpoint(String expression) {
-    final normalized = expression.trim().replaceAll(RegExp(r'\\s+'), ' ');
+    final normalized = expression.trim().replaceAll(RegExp(r'[ ]+'), ' ');
     final match = RegExp(
-      r'^([A-Za-z_][A-Za-z0-9_]*)\\s*(==|!=|<=|>=|<|>)\\s*(-?(?:\\d+(?:\\.\\d*)?|\\.\\d+))
+      r'^([A-Za-z_][A-Za-z0-9_]*)(==|!=|<=|>=|<|>)(-?([0-9]+([.][0-9]*)?|[.][0-9]+))$'
+    ).firstMatch(normalized.replaceAll(' ', ''));
+    if (match == null) return false;
+    final target = num.tryParse(match.group(3)!);
+    if (target == null || !target.isFinite) return false;
+    final canonical = '${match.group(1)} ${match.group(2)} ${match.group(3)}';
+    if (_variableBreakpoints.containsKey(canonical)) return false;
+    _variableBreakpoints[canonical] = VariableBreakpoint(
+      expression: canonical,
+      name: match.group(1)!,
+      operator: match.group(2)!,
+      target: target,
+    );
+    notifyListeners();
+    return true;
+  }
 
+  void removeVariableBreakpoint(String expression) {
+    if (_variableBreakpoints.remove(expression) != null) notifyListeners();
+  }
+
+  bool _hasMatchingVariableBreakpoint(
+      Map<String, num> previousValues, Map<String, num> currentValues) {
+    for (final breakpoint in _variableBreakpoints.values) {
+      final previous = previousValues[breakpoint.name];
+      final current = currentValues[breakpoint.name];
+      if (current != null && current != previous && breakpoint.matches(current)) {
+        return true;
+      }
+    }
+    return false;
+  }
   /// Variable names selected for inspection, independent of timeline position.
   Set<String> get watchedVariables => Set.unmodifiable(_watchedVariables);
 
