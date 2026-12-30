@@ -9,7 +9,7 @@ class RuntimeTraceEvent {
       required this.blockId,
       this.instructionIndex,
       this.op});
-  final int? instructionIndex; // set when the VM ran it
+  final int? instructionIndex;
   final BytecodeOp? op;
   final int step;
   final String blockId;
@@ -33,22 +33,23 @@ class RuntimeDiagnostic {
   final int step;
 }
 
+/// Legacy structured-IR executor retained for source compatibility.
+///
+/// New applications should compile IR with [BytecodeCompiler] and execute it
+/// with [AnyamMachine]. The bytecode VM is the canonical execution path and
+/// supports instruction stepping, snapshots, and resumable execution.
+///
+/// This adapter remains available during the migration window; it is not
+/// intended to receive new runtime features.
+@Deprecated('Use BytecodeCompiler and AnyamMachine for new execution paths.')
 class Interpreter {
   Interpreter(this.turtle, this.onStep, [this.ops = const {}, this.onTrace]);
   final Map<String, Op> ops;
   final Turtle turtle;
-
-  /// Highlights a block and waits. Return false to stop execution.
   final Future<bool> Function(String blockId) onStep;
-
-  /// Receives each visit synchronously, before the interpreter executes it.
   final void Function(RuntimeTraceEvent event)? onTrace;
-
   final _vars = <String, num>{};
-
-  /// Read-only view of the interpreter's current numeric variables.
   Map<String, num> get variables => Map.unmodifiable(_vars);
-
   final trace = <RuntimeTraceEvent>[];
   RuntimeDiagnostic? diagnostic;
   int stepsExecuted = 0;
