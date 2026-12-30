@@ -1,0 +1,137 @@
+import 'dart:convert';
+
+import 'bytecode.dart';
+
+/// Semantic identity for an instruction, excluding source-map metadata.
+///
+/// Block IDs and source spans are intentionally omitted: moving or renaming
+/// source blocks must not make otherwise identical executable instructions
+/// incompatible. Control-flow destinations remain part of the identity so
+/// edits that alter a branch or loop boundary are rejected conservatively.
+extension BytecodeInstructionSemantics on BytecodeInstruction {
+  String get semanticFingerprint => jsonEncode({
+        'op': op.name,
+        'expression': expression?.toJson(),
+        'condition': condition?.toJson(),
+        'name': name,
+        'add': add,
+        'arguments': {
+          for (final key in (arguments.keys.toList()..sort()))
+            key: arguments[key]!.toJson(),
+        },
+        'jumpTarget': jumpTarget,
+        'loopStart': loopStart,
+      });
+}
+
+/// Stable reasons explaining why a checkpoint cannot be reused.
+enum CheckpointCompatibilityReason {
+  compatible,
+  snapshotDoesNotBelongToOldProgram,
+  invalidProgramCounter,
+  executedPrefixChanged,
+  activeLoopStructureChanged,
+}
+
+/// A pure analysis result. It never mutates either program or the snapshot.
+class CheckpointCompatibility {
+  const CheckpointCompatibility._({
+    required this.isCompatible,
+    required this.reason,
+    required this.programCounter,
+    required this.loopStartMapping,
+  });
+
+  factory CheckpointCompatibility.compatible({
+    required int programCounter,
+    required Map<int, int> loopStartMapping,
+  }) =>
+      CheckpointCompatibility._(
+        isCompatible: true,
+        reason: CheckpointCompatibilityReason.compatible,
+        programCounter: programCounter,
+        loopStartMapping: Map.unmodifiable(loopStartMapping),
+      );
+
+  factory CheckpointCompatibility.incompatible(
+    CheckpointCompatibilityReason reason,
+  ) =>
+      CheckpointCompatibility._(
+        isCompatible: false,
+        reason: reason,
+        programCounter: null,
+        loopStartMapping: const {},
+      );
+
+  final bool isCompatible;
+  final CheckpointCompatibilityReason reason;
+
+  /// The unchanged instruction boundary in the new program, when compatible.
+  final int? programCounter;
+
+  /// Old-to-new loop-enter PC mapping for active loop frames.
+  final Map<int, int> loopStartMapping;
+}
+
+/// Proves only the conservative subset needed for safe checkpoint reuse.
+///
+/// The executed instruction prefix must be semantically identical at the same
+/// PCs. This deliberately rejects insertions, removals, and control-flow
+/// changes before the checkpoint rather than attempting heuristic alignment.
+/// Snapshot rebasing and host-effect compatibility are separate concerns.
+class CheckpointCompatibilityAnalyzer {
+  const CheckpointCompatibilityAnalyzer();
+
+  CheckpointCompatibility analyze({
+    required BytecodeProgram oldProgram,
+    required BytecodeProgram newProgram,
+    required MachineSnapshot snapshot,
+  }) {
+    if (snapshot.programSignature != oldProgram.signature) {
+      return CheckpointCompatibility.incompatible(
+        CheckpointCompatibilityReason.snapshotDoesNotBelongToOldProgram,
+      );
+    }
+
+    final pc = snapshot.programCounter;
+    if (pc < 0 || pc > oldProgram.instructions.length ||
+        pc > newProgram.instructions.length) {
+      return CheckpointCompatibility.incompatible(
+        CheckpointCompatibilityReason.invalidProgramCounter,
+      );
+    }
+
+    for (var index = 0; index < pc; index++) {
+      if (oldProgram.instructions[index].semanticFingerprint !=
+          newProgram.instructions[index].semanticFingerprint) {
+        return CheckpointCompatibility.incompatible(
+          CheckpointCompatibilityReason.executedPrefixChanged,
+        );
+      }
+    }
+
+    final loopMapping = <int, int>{};
+    final seenLoops = <int>{};
+    for (final frame in snapshot.loopFrames) {
+      final start = frame.loopStart;
+      if (!seenLoops.add(start) ||
+          start < 0 ||
+          start >= oldProgram.instructions.length ||
+          start >= newProgram.instructions.length ||
+          oldProgram.instructions[start].op != BytecodeOp.loopEnter ||
+          newProgram.instructions[start].op != BytecodeOp.loopEnter ||
+          oldProgram.instructions[start].semanticFingerprint !=
+              newProgram.instructions[start].semanticFingerprint) {
+        return CheckpointCompatibility.incompatible(
+          CheckpointCompatibilityReason.activeLoopStructureChanged,
+        );
+      }
+      loopMapping[start] = start;
+    }
+
+    return CheckpointCompatibility.compatible(
+      programCounter: pc,
+      loopStartMapping: loopMapping,
+    );
+  }
+}
