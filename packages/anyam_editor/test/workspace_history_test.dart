@@ -267,6 +267,39 @@ void main() {
     expect(workspace.watchedValues, isEmpty);
   });
 
+  test('variable changes are derived for the selected instruction boundary', () async {
+    workspace.blocks = [
+      Block('set-count', 'assign', const {'value': '7'}),
+      Block('move-east', 'move', const {'steps': '2'}),
+      Block('set-count-again', 'assign', const {'value': '3'}),
+    ];
+
+    await workspace.run();
+    expect(workspace.currentVariableChanges, hasLength(1));
+    expect(workspace.currentVariableChanges.single.name, 'count');
+    expect(workspace.currentVariableChanges.single.previousValue, 7);
+    expect(workspace.currentVariableChanges.single.value, 3);
+
+    workspace.stepBack(); // movement did not change the variable
+    expect(workspace.currentVariableChanges, isEmpty);
+
+    workspace.stepBack(); // first assignment changed unset -> 7
+    expect(workspace.currentVariableChanges, hasLength(1));
+    expect(workspace.currentVariableChanges.single.previousValue, isNull);
+    expect(workspace.currentVariableChanges.single.value, 7);
+
+    workspace.stepBack(); // initial checkpoint has no incoming transition
+    expect(workspace.currentVariableChanges, isEmpty);
+
+    workspace.stepForward();
+    expect(workspace.currentVariableChanges.single.value, 7);
+    workspace.stepForward();
+    expect(workspace.currentVariableChanges, isEmpty);
+    workspace.stepForward();
+    expect(workspace.currentVariableChanges.single.previousValue, 7);
+    expect(workspace.currentVariableChanges.single.value, 3);
+  });
+
   test('a new run replaces the previous execution timeline', () async {
     workspace.blocks = [
       Block('move-east', 'move', const {'steps': '5'}),
