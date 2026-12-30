@@ -26,6 +26,32 @@ class VariableChange {
   final num? value;
 }
 
+/// A safe, numeric condition that pauses execution when a variable changes
+/// to a value satisfying the comparison. Expressions use: name <operator> number.
+class VariableBreakpoint {
+  const VariableBreakpoint({
+    required this.expression,
+    required this.name,
+    required this.operator,
+    required this.target,
+  });
+
+  final String expression;
+  final String name;
+  final String operator;
+  final num target;
+
+  bool matches(num value) => switch (operator) {
+        '==' => value == target,
+        '!=' => value != target,
+        '<' => value < target,
+        '<=' => value <= target,
+        '>' => value > target,
+        '>=' => value >= target,
+        _ => false,
+      };
+}
+
 class _WorkspaceCheckpoint {
   const _WorkspaceCheckpoint({
     required this.machine,
@@ -592,6 +618,48 @@ class Workspace extends ChangeNotifier implements Turtle {
   Map<String, num> get variables =>
       Map.unmodifiable(_machine?.variables ?? const <String, num>{});
 
+  final _variableBreakpoints = <String, VariableBreakpoint>{};
+
+  /// Conditional breakpoints keyed by their normalized comparison expression.
+  List<VariableBreakpoint> get variableBreakpoints =>
+      List.unmodifiable(_variableBreakpoints.values);
+
+  /// Add a numeric condition such as count >= 10. No arbitrary code is evaluated.
+  bool addVariableBreakpoint(String expression) {
+    final normalized = expression.trim().replaceAll(RegExp(r'[ ]+'), ' ');
+    final match = RegExp(
+      r'^([A-Za-z_][A-Za-z0-9_]*)(==|!=|<=|>=|<|>)(-?([0-9]+([.][0-9]*)?|[.][0-9]+))$'
+    ).firstMatch(normalized.replaceAll(' ', ''));
+    if (match == null) return false;
+    final target = num.tryParse(match.group(3)!);
+    if (target == null || !target.isFinite) return false;
+    final canonical = '${match.group(1)} ${match.group(2)} ${match.group(3)}';
+    if (_variableBreakpoints.containsKey(canonical)) return false;
+    _variableBreakpoints[canonical] = VariableBreakpoint(
+      expression: canonical,
+      name: match.group(1)!,
+      operator: match.group(2)!,
+      target: target,
+    );
+    notifyListeners();
+    return true;
+  }
+
+  void removeVariableBreakpoint(String expression) {
+    if (_variableBreakpoints.remove(expression) != null) notifyListeners();
+  }
+
+  bool _hasMatchingVariableBreakpoint(
+      Map<String, num> previousValues, Map<String, num> currentValues) {
+    for (final breakpoint in _variableBreakpoints.values) {
+      final previous = previousValues[breakpoint.name];
+      final current = currentValues[breakpoint.name];
+      if (current != null && current != previous && breakpoint.matches(current)) {
+        return true;
+      }
+    }
+    return false;
+  }
   final _watchedVariables = <String>{};
 
   /// Variable names selected for inspection, independent of timeline position.
@@ -905,6 +973,7 @@ class Workspace extends ChangeNotifier implements Turtle {
           notifyListeners();
           continue;
         }
+        final previousVariables = Map<String, num>.of(machine.variables);
         final traceLength = machine.trace.length;
         final status = machine.step();
         if (machine.trace.length > traceLength) {
@@ -921,6 +990,13 @@ class Workspace extends ChangeNotifier implements Turtle {
 
         _recordCheckpoint(machine);
         if (status == MachineStatus.paused) machine.resume();
+        if (status != MachineStatus.completed && status != MachineStatus.failed &&
+            _hasMatchingVariableBreakpoint(previousVariables, machine.variables)) {
+          _executionPaused = true;
+          _singleStepBudget = null;
+          _stepOverEndExclusive = null;
+          notifyListeners();
+        }
         if (_singleStepBudget != null && machine.trace.length > traceLength) {
           _singleStepBudget = _singleStepBudget! - 1;
           if (_singleStepBudget == 0) {

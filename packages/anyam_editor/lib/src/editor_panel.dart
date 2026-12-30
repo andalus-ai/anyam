@@ -352,6 +352,9 @@ class _EditorPanelState extends ConsumerState<EditorPanel> {
             watchedVariables: ws.watchedVariables,
             watchedValues: ws.watchedValues,
             variableChanges: ws.currentVariableChanges,
+            variableBreakpoints: ws.variableBreakpoints,
+            onAddBreakpoint: ws.addVariableBreakpoint,
+            onRemoveBreakpoint: ws.removeVariableBreakpoint,
             onAddWatch: ws.addVariableWatch,
             onRemoveWatch: ws.removeVariableWatch,
             selectedIndex: ws.selectedTraceIndex,
@@ -688,6 +691,9 @@ class _ExecutionInspector extends StatelessWidget {
     required this.watchedVariables,
     required this.watchedValues,
     required this.variableChanges,
+    required this.variableBreakpoints,
+    required this.onAddBreakpoint,
+    required this.onRemoveBreakpoint,
     required this.onAddWatch,
     required this.onRemoveWatch,
     required this.selectedIndex,
@@ -706,6 +712,9 @@ class _ExecutionInspector extends StatelessWidget {
   final Set<String> watchedVariables;
   final Map<String, num?> watchedValues;
   final List<VariableChange> variableChanges;
+  final List<VariableBreakpoint> variableBreakpoints;
+  final bool Function(String) onAddBreakpoint;
+  final ValueChanged<String> onRemoveBreakpoint;
   final bool Function(String) onAddWatch;
   final ValueChanged<String> onRemoveWatch;
   final RuntimeDiagnostic? diagnostic;
@@ -851,6 +860,36 @@ class _ExecutionInspector extends StatelessWidget {
                   ),
               ],
             ),
+          ExpansionTile(
+            tilePadding: EdgeInsets.zero,
+            childrenPadding: const EdgeInsets.only(left: 8, bottom: 6),
+            dense: true,
+            title: Text('Conditional breakpoints · ${variableBreakpoints.length}'),
+            children: [
+              TextField(
+                key: const ValueKey('variable-breakpoint-input'),
+                decoration: const InputDecoration(
+                  isDense: true,
+                  hintText: 'e.g. count >= 10',
+                  helperText: 'Pauses when the variable changes to a matching numeric value.',
+                  border: OutlineInputBorder(),
+                ),
+                onSubmitted: onAddBreakpoint,
+              ),
+              for (final breakpoint in variableBreakpoints)
+                Row(
+                  children: [
+                    Expanded(child: Text(breakpoint.expression)),
+                    IconButton(
+                      tooltip: 'Remove breakpoint ${breakpoint.expression}',
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () => onRemoveBreakpoint(breakpoint.expression),
+                      icon: const Icon(Icons.close, size: 16),
+                    ),
+                  ],
+                ),
+            ],
+          ),
           if (variableChanges.isNotEmpty)
             ExpansionTile(
               tilePadding: EdgeInsets.zero,
