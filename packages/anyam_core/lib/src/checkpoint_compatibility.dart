@@ -114,7 +114,7 @@ class CheckpointCompatibilityAnalyzer {
       if (pc >= program.instructions.length) return const [];
       return [
         for (final span in program.instructions[pc].sourceSpans)
-          if (span.start < program.instructions.length &&
+          if (span.start < pc && span.start < program.instructions.length &&
               program.instructions[span.start].op == BytecodeOp.loopEnter)
             span.start,
       ];
