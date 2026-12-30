@@ -31,6 +31,7 @@ enum CheckpointCompatibilityReason {
   executedPrefixChanged,
   activeLoopStructureChanged,
   customOperationSemanticsUnknown,
+  failedSnapshotCannotResume,
 }
 
 /// A proof result tied to the exact program pair and snapshot it analyzed.
@@ -243,6 +244,8 @@ class CheckpointCompatibilityAnalyzer {
       );
     }
 
+    if (snapshot.status == MachineStatus.failed) return null;
+
     final rebasedFrames = <LoopFrame>[];
     for (final frame in snapshot.loopFrames) {
       final mappedStart = proof.loopStartMapping[frame.loopStart];
@@ -264,7 +267,10 @@ class CheckpointCompatibilityAnalyzer {
       programCounter: proof.programCounter!,
       variables: snapshot.variables,
       loopFrames: rebasedFrames,
-      status: snapshot.status,
+      status: snapshot.status == MachineStatus.completed &&
+              proof.programCounter! < newProgram.instructions.length
+          ? MachineStatus.paused
+          : snapshot.status,
       stepsExecuted: snapshot.stepsExecuted,
       trace: rebasedTrace,
       diagnostic: rebasedDiagnostic,
