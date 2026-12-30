@@ -692,7 +692,8 @@ class Workspace extends ChangeNotifier implements Turtle {
       _machine != null &&
       _historyCursor >= 0 &&
       _history[_historyCursor].machine.status == MachineStatus.paused &&
-      _machine!.programCounter < _machine!.program.instructions.length;
+      (_historyCursor < _history.length - 1 ||
+          _machine!.programCounter < _machine!.program.instructions.length);
   int get historyPosition => _historyCursor < 0 ? 0 : _historyCursor + 1;
   int get historyLength => _history.length;
 
