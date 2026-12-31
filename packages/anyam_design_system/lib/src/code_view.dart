@@ -11,14 +11,18 @@ class CodeView extends StatelessWidget {
   Widget build(BuildContext context) {
     final lines = code.split('\n');
     return SelectableText.rich(
-      TextSpan(children: [
-        for (var i = 0; i < lines.length; i++)
-          TextSpan(
+      TextSpan(
+        children: [
+          for (var i = 0; i < lines.length; i++)
+            TextSpan(
               text: '${lines[i]}\n',
-              style: highlighted.contains(i)
-                  ? const TextStyle(backgroundColor: snap)
-                  : null),
-      ]),
+              style:
+                  highlighted.contains(i)
+                      ? const TextStyle(backgroundColor: snap)
+                      : null,
+            ),
+        ],
+      ),
       style: const TextStyle(fontFamily: 'monospace'),
     );
   }

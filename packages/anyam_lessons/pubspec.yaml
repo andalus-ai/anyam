@@ -1,7 +1,7 @@
 name: anyam_lessons
 publish_to: none
 environment:
-  sdk: ^3.4.0
+  sdk: ^3.7.0
 dependencies:
   flutter_test:
     sdk: flutter

@@ -48,7 +48,6 @@ void main() {
       expect(first.instructions[1].jumpTarget, 4);
     });
 
-
     test('records nested source spans across structured bytecode', () {
       final program = BytecodeCompiler().compile([
         Repeat('outer-repeat', NumLit(2), [
@@ -60,16 +59,24 @@ void main() {
       ]);
 
       final loopEnter = program.instructions.first;
-      expect(loopEnter.sourceSpans.map((span) => span.blockId), ['outer-repeat']);
+      expect(loopEnter.sourceSpans.map((span) => span.blockId), [
+        'outer-repeat',
+      ]);
       expect(loopEnter.sourceSpans.single.start, 0);
       expect(loopEnter.sourceSpans.single.endExclusive, 4);
 
       final nestedMove = program.instructions[2];
-      expect(nestedMove.sourceSpans.map((span) => span.blockId),
-          ['outer-repeat', 'inner-if', 'nested-move']);
+      expect(nestedMove.sourceSpans.map((span) => span.blockId), [
+        'outer-repeat',
+        'inner-if',
+        'nested-move',
+      ]);
       expect(nestedMove.sourceSpans.last.start, 2);
       expect(nestedMove.sourceSpans.last.endExclusive, 3);
-      expect(program.instructions.last.sourceSpans.single.blockId, 'after-repeat');
+      expect(
+        program.instructions.last.sourceSpans.single.blockId,
+        'after-repeat',
+      );
     });
 
     test('rejects out-of-range jump targets', () {
@@ -130,12 +137,9 @@ void main() {
     test('rejects unsupported comparison operators before execution', () {
       expect(
         () => BytecodeCompiler().compile([
-          If(
-            'invalid-condition',
-            Compare(NumLit(1), '!=', NumLit(2)),
-            [Move('move', NumLit(1))],
-            [],
-          ),
+          If('invalid-condition', Compare(NumLit(1), '!=', NumLit(2)), [
+            Move('move', NumLit(1)),
+          ], []),
         ]),
         throwsFormatException,
       );
@@ -167,18 +171,14 @@ void main() {
     });
   });
 
-
   group('VM execution context', () {
     test('exposes nested source frames, loop progress, and live variables', () {
       final program = BytecodeCompiler().compile([
         Repeat('outer-loop', NumLit(2), [
           Assign('counter', 'count', NumLit(1), add: true),
-          If(
-            'nested-if',
-            Compare(VarRef('count'), '<', NumLit(3)),
-            [Move('nested-move', NumLit(4))],
-            [],
-          ),
+          If('nested-if', Compare(VarRef('count'), '<', NumLit(3)), [
+            Move('nested-move', NumLit(4)),
+          ], []),
         ]),
       ]);
       final machine = AnyamMachine(program, RecordingTurtle());
@@ -239,9 +239,7 @@ void main() {
     });
 
     test('does not expose a mutable instruction list', () {
-      final program = BytecodeCompiler().compile([
-        Move('move', NumLit(1)),
-      ]);
+      final program = BytecodeCompiler().compile([Move('move', NumLit(1))]);
 
       expect(
         () => program.instructions.add(
@@ -283,7 +281,10 @@ void main() {
     });
 
     test('completes an empty instruction stream without emitting a trace', () {
-      final machine = AnyamMachine(BytecodeCompiler().compile([]), RecordingTurtle());
+      final machine = AnyamMachine(
+        BytecodeCompiler().compile([]),
+        RecordingTurtle(),
+      );
 
       expect(machine.step(), MachineStatus.completed);
       expect(machine.trace, isEmpty);
@@ -363,7 +364,12 @@ void main() {
       expect(machine.diagnostic?.instructionIndex, 4);
       expect(machine.diagnostic?.op, BytecodeOp.custom);
       expect(observedTrace, hasLength(4));
-      expect(observedTrace.map((event) => event.blockId), ['if', 'then', 'if', 'custom']);
+      expect(observedTrace.map((event) => event.blockId), [
+        'if',
+        'then',
+        'if',
+        'custom',
+      ]);
       expect(observedTrace.map((event) => event.pc), [0, 1, 2, 4]);
     });
 
@@ -379,10 +385,7 @@ void main() {
         RecordingTurtle(),
       );
 
-      expect(
-        () => second.restore(snapshot),
-        throwsArgumentError,
-      );
+      expect(() => second.restore(snapshot), throwsArgumentError);
     });
 
     test('enforces instruction limit', () {
@@ -398,53 +401,52 @@ void main() {
       expect(machine.diagnostic?.code, 'step_limit_exceeded');
     });
 
-    test('matches interpreter results for variables, nested control flow, and effects', () async {
-      final program = <Stmt>[
-        Assign('set-count', 'count', NumLit(2), add: false),
-        Repeat('repeat-three', NumLit(3), [
-          Assign('increment-count', 'count', NumLit(1), add: true),
-          If(
-            'check-count',
-            Compare(VarRef('count'), '>', NumLit(3)),
-            [Move('move-count', VarRef('count'))],
-            [Turn('turn-fallback', NumLit(90))],
-          ),
-        ]),
-        Move('move-final', Binary(VarRef('count'), '*', NumLit(2))),
-        Custom('say-count', 'test.say', {'value': VarRef('count')}),
-      ];
-      final interpreterTurtle = RecordingTurtle();
-      final machineTurtle = RecordingTurtle();
-      final interpreter = Interpreter(
-        interpreterTurtle,
-        (_) async => true,
-        {
+    test(
+      'matches interpreter results for variables, nested control flow, and effects',
+      () async {
+        final program = <Stmt>[
+          Assign('set-count', 'count', NumLit(2), add: false),
+          Repeat('repeat-three', NumLit(3), [
+            Assign('increment-count', 'count', NumLit(1), add: true),
+            If(
+              'check-count',
+              Compare(VarRef('count'), '>', NumLit(3)),
+              [Move('move-count', VarRef('count'))],
+              [Turn('turn-fallback', NumLit(90))],
+            ),
+          ]),
+          Move('move-final', Binary(VarRef('count'), '*', NumLit(2))),
+          Custom('say-count', 'test.say', {'value': VarRef('count')}),
+        ];
+        final interpreterTurtle = RecordingTurtle();
+        final machineTurtle = RecordingTurtle();
+        final interpreter = Interpreter(interpreterTurtle, (_) async => true, {
           'test.say': Op(
             (turtle, args) => turtle.say(args['value'].toString()),
             const {},
           ),
-        },
-      );
-      final machine = AnyamMachine(
-        BytecodeCompiler().compile(program),
-        machineTurtle,
-        ops: {
-          'test.say': Op(
-            (turtle, args) => turtle.say(args['value'].toString()),
-            const {},
-          ),
-        },
-      );
+        });
+        final machine = AnyamMachine(
+          BytecodeCompiler().compile(program),
+          machineTurtle,
+          ops: {
+            'test.say': Op(
+              (turtle, args) => turtle.say(args['value'].toString()),
+              const {},
+            ),
+          },
+        );
 
-      expect(await interpreter.run(program), isTrue);
-      expect(machine.run(), MachineStatus.completed);
-      expect(machine.variables, interpreter.variables);
-      expect(machineTurtle.moves, interpreterTurtle.moves);
-      expect(machineTurtle.turns, interpreterTurtle.turns);
-      expect(machineTurtle.messages, interpreterTurtle.messages);
-      expect(machineTurtle.moves, [4, 5, 10]);
-      expect(machineTurtle.turns, [90]);
-      expect(machineTurtle.messages, ['5']);
-    });
+        expect(await interpreter.run(program), isTrue);
+        expect(machine.run(), MachineStatus.completed);
+        expect(machine.variables, interpreter.variables);
+        expect(machineTurtle.moves, interpreterTurtle.moves);
+        expect(machineTurtle.turns, interpreterTurtle.turns);
+        expect(machineTurtle.messages, interpreterTurtle.messages);
+        expect(machineTurtle.moves, [4, 5, 10]);
+        expect(machineTurtle.turns, [90]);
+        expect(machineTurtle.messages, ['5']);
+      },
+    );
   });
 }

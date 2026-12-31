@@ -46,3 +46,43 @@ jobs:
           { flutter pub get && flutter analyze && flutter test; } 2>&1 | tee out.txt ||
             { echo "::error::$({ grep -m3 -A30 'EXCEPTION CAUGHT' out.txt; grep -E '\[E\]|^❌|::group::❌|warning •|error •|tests passed' out.txt; tail -n 8 out.txt; } | head -n 60 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
       - run: flutter build web
+      - name: compile exported programs
+        shell: bash
+        run: |
+          set -o pipefail
+          out="$RUNNER_TEMP/export"
+          { flutter create --project-name export_check "$out" && rm -rf "$out/test" &&
+            dart run tool/export_check.dart "$out" &&
+            node --check "$out/main.js" && python3 -m py_compile "$out/main.py" &&
+            (cd "$out" && flutter analyze --no-fatal-infos --no-fatal-warnings && flutter test); } 2>&1 | tee export.txt ||
+            { echo "::error::$(grep -E -i -A6 'error|exception|Expected' export.txt | head -n 30 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"; exit 1; }
+
+  test-packages:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable}
+      - name: test editor, lessons and extensions
+        shell: bash
+        run: |
+          failed=""
+          for p in packages/anyam_editor packages/anyam_lessons extensions/*; do
+            (cd "$p" && flutter pub get && flutter test -r expanded) > out.txt 2>&1 && continue
+            grep -q 'No tests were found' out.txt && { echo "::warning::$p has no tests"; continue; }
+            failed="$failed $p"
+            echo "::error::$p%0A$({ grep -E -A14 'EXCEPTION CAUGHT|\[E\]|Error:|^ *error' out.txt || tail -n 15 out.txt; } | head -n 30 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
+          done
+          test -z "$failed"
+
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable}
+      - name: check formatting
+        shell: bash
+        run: |
+          dart format --language-version=3.7 --output=none --set-exit-if-changed . > fmt.txt 2>&1 ||
+            { echo "::error::$(head -n 30 fmt.txt | awk '{printf "%s%%0A", $0}')"; exit 1; }

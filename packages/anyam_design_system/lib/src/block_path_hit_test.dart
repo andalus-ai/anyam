@@ -41,10 +41,7 @@ class _RenderBlockPathHitTest extends RenderProxyBox {
   }
 
   @override
-  bool hitTest(
-    BoxHitTestResult result, {
-    required Offset position,
-  }) {
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
     if (!shapeRegistry[_shape].buildPath(size).contains(position)) {
       return false;
     }

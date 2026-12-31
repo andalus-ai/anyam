@@ -5,8 +5,16 @@ const ink = Color(0xFF1F2A44);
 const snap = Color(0xFFFFC53D);
 
 enum BlockCategory {
-  motion, looks, sound, events, control, sensing, operators, variables,
-  myBlocks, extensions,
+  motion,
+  looks,
+  sound,
+  events,
+  control,
+  sensing,
+  operators,
+  variables,
+  myBlocks,
+  extensions,
 }
 
 class BlockPalette {
@@ -57,12 +65,15 @@ class BlockGeometry {
   static const minimumBlockWidth = 160.0;
   static const dropGapHeight = 8.0;
   static const activeDropGapHeight = 32.0;
+
   /// Full hit area for an insertion point; the visible marker stays smaller.
   static const snapTargetExtent = 16.0;
   static const snapIndicatorHeight = 4.0;
   static const activeSnapIndicatorHeight = 12.0;
+
   /// Extra hit area around value sockets.
   static const socketHitSlop = 8.0;
+
   /// Free-canvas alignment grid and the distance required to engage it.
   static const canvasGridSize = 16.0;
   static const canvasSnapThreshold = 6.0;

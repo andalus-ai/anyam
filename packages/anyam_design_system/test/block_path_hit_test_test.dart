@@ -3,8 +3,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:anyam_design_system/anyam_design_system.dart';
 
 void main() {
-  testWidgets('routes pointer events only through the painted outline',
-      (tester) async {
+  testWidgets('routes pointer events only through the painted outline', (
+    tester,
+  ) async {
     var taps = 0;
     await tester.pumpWidget(
       Directionality(

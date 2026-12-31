@@ -25,22 +25,18 @@ void main() {
       final code = generate(program, 'JavaScript');
       expect(
         code,
-        startsWith('const turtle = {\n'
-            '  x: 0, y: 0, heading: 0,\n'),
+        startsWith(
+          'const turtle = {\n'
+          '  x: 0, y: 0, heading: 0,\n',
+        ),
       );
-      expect(
-        code,
-        contains('};\n\nturtle.move(12);\nturtle.turn(90);\n'),
-      );
+      expect(code, contains('};\n\nturtle.move(12);\nturtle.turn(90);\n'));
     });
 
     test('Dart output includes the golden program body', () {
       final code = generate(program, 'Dart');
       expect(code, contains('void main() {\n  final turtle = Turtle();\n'));
-      expect(
-        code,
-        contains('  turtle.move(12);\n  turtle.turn(90);\n'),
-      );
+      expect(code, contains('  turtle.move(12);\n  turtle.turn(90);\n'));
       expect(code, endsWith('\n}\n'));
     });
   });

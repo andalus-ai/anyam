@@ -18,7 +18,8 @@ Future<void> main() async {
         app: const FlutterAppOptions(
           name: 'anyam_smoke_app',
           displayName: 'Anyam Smoke App',
-          description: 'Generated during the Anyam Flutter codegen CI smoke test.',
+          description:
+              'Generated during the Anyam Flutter codegen CI smoke test.',
         ),
         destination: destination,
         platforms: const {'web'},
@@ -29,11 +30,10 @@ Future<void> main() async {
       'Generated ${result.generatedFiles} files in ${result.directory.path}',
     );
 
-    final build = await Process.run(
-      'flutter',
-      ['build', 'web'],
-      workingDirectory: destination.path,
-    );
+    final build = await Process.run('flutter', [
+      'build',
+      'web',
+    ], workingDirectory: destination.path);
     stdout.write(build.stdout);
     stderr.write(build.stderr);
     if (build.exitCode != 0) {
@@ -46,9 +46,13 @@ Future<void> main() async {
     }
 
     if (!await File('${destination.path}/build/web/index.html').exists()) {
-      throw StateError('Flutter web build did not produce build/web/index.html.');
+      throw StateError(
+        'Flutter web build did not produce build/web/index.html.',
+      );
     }
-    stdout.writeln('Generated Flutter project passed analyze, tests, and web build.');
+    stdout.writeln(
+      'Generated Flutter project passed analyze, tests, and web build.',
+    );
   } finally {
     if (await root.exists()) await root.delete(recursive: true);
   }

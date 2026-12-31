@@ -12,41 +12,41 @@ This roadmap is a sequencing proposal, not a release-date commitment. It favors 
 
 ## Phase 0 — Baseline and quality gates
 
-- [ ] Document package responsibilities and dependency rules.
-- [ ] Establish a repeatable workspace-wide format, analyze, and test workflow.
+- [x] Document package responsibilities and dependency rules.
+- [x] Establish a repeatable workspace-wide format, analyze, and test workflow.
 - [ ] Add focused tests for registry construction, block serialization, lowering, interpreter behavior, and code generation.
-- [ ] Record current serialized examples as compatibility fixtures.
+- [x] Record current serialized examples as compatibility fixtures.
 
 **Exit criteria:** contributors can run the relevant checks and understand the current program pipeline.
 
 ## Phase 1 — Stable project and block model
 
-- [ ] Preserve block IDs through JSON serialization and decoding.
-- [ ] Add explicit project/workspace schema versioning.
-- [ ] Define migration behavior for existing version-1 workspace data.
+- [x] Preserve block IDs through JSON serialization and decoding.
+- [x] Add explicit project/workspace schema versioning.
+- [x] Define migration behavior for existing version-1 workspace data.
 - [ ] Add validation for missing definitions, invalid fields, and malformed connections.
-- [ ] Add deterministic serialization tests.
+- [x] Add deterministic serialization tests.
 
 **Exit criteria:** save/load round trips preserve block identity and equivalent project state; invalid data produces actionable diagnostics.
 
 ## Phase 2 — Language and IR contracts
 
 - [ ] Adopt the language specification as a versioned design contract.
-- [ ] Add stable source references to IR nodes/statements.
+- [x] Add stable source references to IR nodes/statements.
 - [ ] Version IR serialization independently from workspace serialization.
 - [ ] Introduce structured compilation results and diagnostic codes.
 - [ ] Validate IR invariants before interpretation or generation.
-- [ ] Make loose/orphan block behavior explicit and tested.
+- [x] Make loose/orphan block behavior explicit and tested.
 
 **Exit criteria:** the same validated IR can be consumed by the interpreter and each generator, with diagnostics traceable to source blocks.
 
 ## Phase 3 — Connector and visual shape systems
 
-- [ ] Define connector kinds, directions, and compatibility rules.
+- [x] Define connector kinds, directions, and compatibility rules.
 - [ ] Extract connector validation/snap decisions from editor gestures.
-- [ ] Replace the global shape lookup with a shape registry.
+- [x] Replace the global shape lookup with a shape registry.
 - [ ] Define shared shape geometry, input positions, hit regions, and named connection anchors.
-- [ ] Test connector compatibility independently of Flutter painting.
+- [x] Test connector compatibility independently of Flutter painting.
 
 **Exit criteria:** painting, hit-testing, snapping, and compiler validation agree on connection geometry and semantics.
 
@@ -57,6 +57,9 @@ This roadmap is a sequencing proposal, not a release-date commitment. It favors 
 - [ ] Make step limits configurable.
 - [ ] Add execution events/source maps for stepping and highlighting.
 - [x] Define deterministic runtime operation contracts for extensions (versioned effect metadata; only deterministic pure operations are checkpoint-compatible).
+- [x] Make step limits configurable.
+- [x] Add execution events/source maps for stepping and highlighting.
+- [ ] Define deterministic runtime operation contracts for extensions.
 - [x] Record VM and built-in workspace state at instruction boundaries for reversible editor history.
 - [x] Add Back/Forward navigation over recorded execution checkpoints.
 - [x] Continue execution from a historical checkpoint, truncating the abandoned future branch.
@@ -70,6 +73,7 @@ This roadmap is a sequencing proposal, not a release-date commitment. It favors 
 - [x] Add semantic instruction fingerprints and pure compatibility analysis.
 - [x] Validate active control-flow/loop-frame mappings and proof-bound snapshot rebasing.
 - [x] Recompile edited programs and preserve/resume only the contiguous history prefix proven compatible with source edits; retain full invalidation as the fallback.
+- [x] Deprecate the legacy Interpreter API and document migration to AnyamMachine.
 
 **Exit criteria:** programs can pause and resume without replaying prior instructions; one step executes at most one instruction; snapshots restore VM control-flow state; edited programs reuse checkpoints only when bytecode, control context, data dependencies, and host effects are proven compatible.
 
@@ -88,15 +92,28 @@ This roadmap is a sequencing proposal, not a release-date commitment. It favors 
 - [x] Define runtime-operation effect classes, determinism declarations, and semantic-version compatibility for checkpoint reuse.
 - [ ] Define package-level extension IDs, versioning, and compatibility policy.
 - [ ] Specify and validate an extension manifest.
-- [ ] Add registration collision and dependency-cycle checks.
+- [ ] Add dependency-cycle checks if compiled extensions gain declared dependencies.
 - [ ] Publish a small extension authoring SDK/example.
 - [ ] Add compatibility tests across supported language/SDK versions.
 
 **Exit criteria:** compiled extensions can be discovered, validated, and registered predictably without arbitrary runtime code execution.
 
-## Suggested first implementation slice
+## Phase 7 — Learning experience
 
-Start with **stable block identity and workspace schema migration**. It is foundational, relatively contained, and reduces risk for every later feature: collaboration, debugging/source maps, extension upgrades, and project portability.
+- [x] Challenges with difficulty levels, hints and saved progress.
+- [x] Named projects, a stage-click event and generated-code highlighting.
+- [ ] Watch children use the app and record where they get stuck.
+- [ ] Decide on more events and code-to-block editing from those findings.
+
+**Exit criteria:** a child solves the Square challenge without adult help.
+
+## Next work, in order
+
+1. Keep every test folder in CI passing, and require CI before merging to main.
+2. Merge or close open pull requests and stale branches.
+3. Validate the legacy Interpreter deprecation and migration guide against downstream API usage.
+4. Try the app with children (Phase 7).
+5. Revisit extension manifests only when outside authors need package discovery and dependency resolution.
 
 ## Not in the initial scope
 

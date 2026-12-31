@@ -1,16 +1,27 @@
 import '../target.dart';
 
-const flutterTarget = Target({
-  'move': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nruntime.turtle.move({{n}});\nruntime.captureSnapshot('{{blockId}}', controller.steps);",
-  'turn': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nruntime.turtle.turn({{n}});\nruntime.captureSnapshot('{{blockId}}', controller.steps);",
-  'set': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nv_{{name}} = {{n}};\nruntime.recordVariable('{{blockId}}', '{{name}}', v_{{name}}, controller.steps);",
-  'add': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nv_{{name}} += {{n}};\nruntime.recordVariable('{{blockId}}', '{{name}}', v_{{name}}, controller.steps);",
-  'repeat': "for (var i{{d}} = 0, total{{d}} = ({{n}}).toInt(); i{{d}} < total{{d}}; i{{d}}++) {\nif (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nruntime.recordLoop('{{blockId}}', i{{d}} + 1, total{{d}}, controller.steps);\n{{body}}\n}",
-  'if': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nif (runtime.recordDecision('{{blockId}}', '{{c}}', ({{c}}), controller.steps)) {\n{{body}}\n}",
-  'else': 'else {\n{{body}}\n}',
-  'visit': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');",
-  'decl': "  num v_{{name}} = 0;\nruntime.variables['{{name}}'] = v_{{name}};",
-  'program': r'''
+const flutterTarget = Target(
+  {
+    'move':
+        "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nruntime.turtle.move({{n}});\nruntime.captureSnapshot('{{blockId}}', controller.steps);",
+    'turn':
+        "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nruntime.turtle.turn({{n}});\nruntime.captureSnapshot('{{blockId}}', controller.steps);",
+    'set':
+        "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nv_{{name}} = {{n}};\nruntime.recordVariable('{{blockId}}', '{{name}}', v_{{name}}, controller.steps);",
+    'add':
+        "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nv_{{name}} += {{n}};\nruntime.recordVariable('{{blockId}}', '{{name}}', v_{{name}}, controller.steps);",
+    'repeat':
+        "for (var i{{d}} = 0, total{{d}} = ({{n}}).toInt(); i{{d}} < total{{d}}; i{{d}}++) {\nif (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nruntime.recordLoop('{{blockId}}', i{{d}} + 1, total{{d}}, controller.steps);\n{{body}}\n}",
+    'if':
+        "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nif (runtime.recordDecision('{{blockId}}', '{{c}}', ({{c}}), controller.steps)) {\n{{body}}\n}",
+    'else': 'else {\n{{body}}\n}',
+    'visit':
+        "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');",
+    'event':
+        'Future<void> on_{{name}}() async {\n{{body}}\n}\ncontroller.onClicked = on_{{name}};',
+    'decl':
+        "  num v_{{name}} = 0;\nruntime.variables['{{name}}'] = v_{{name}};",
+    'program': r'''
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
@@ -37,8 +48,16 @@ class _AnyamProgramState extends State<AnyamProgram> {
     if (mounted) setState(() {});
   }
 
-  Future<void> _run({bool singleStep = false}) =>
-      controller.start(() => _execute(runtime, controller), singleStep: singleStep);
+  Future<void> _run({bool singleStep = false}) {
+    controller.onClicked = null;
+    return controller.start(() => _execute(runtime, controller), singleStep: singleStep);
+  }
+
+  // Taps are ignored while a script runs, and before Run.
+  void _clickStage() {
+    final handler = controller.onClicked;
+    if (handler != null && !controller.isActive) controller.start(handler);
+  }
 
   @override
   void dispose() {
@@ -51,7 +70,10 @@ class _AnyamProgramState extends State<AnyamProgram> {
   Widget build(BuildContext context) {
     final snapshot = runtime.selectedSnapshot;
     final displayVariables = snapshot?.variables ?? runtime.variables;
-    final traceCount = snapshot?.traceEventCount ?? runtime.events.length;
+    // Extension steps save no checkpoint, so the live view counts every event.
+    final traceCount = runtime.selectedSnapshotIndex < runtime.snapshots.length - 1
+        ? snapshot!.traceEventCount
+        : runtime.events.length;
     final variableEvents = runtime.variableEvents.take(snapshot?.variableEventCount ?? runtime.variableEvents.length).toList();
     final decisionEvents = runtime.decisionEvents.take(snapshot?.decisionEventCount ?? runtime.decisionEvents.length).toList();
     final loopEvents = runtime.loopEvents.take(snapshot?.loopEventCount ?? runtime.loopEvents.length).toList();
@@ -70,6 +92,7 @@ class _AnyamProgramState extends State<AnyamProgram> {
           ),
           TextButton(onPressed: () {
             controller.reset();
+            controller.onClicked = null;
             runtime.reset();
             setState(() {});
           }, child: const Text('Reset')),
@@ -125,8 +148,11 @@ class _AnyamProgramState extends State<AnyamProgram> {
             title: Text(controller.diagnostic!.message),
             subtitle: Text(controller.diagnostic!.code + ' • ' + (controller.diagnostic!.blockId ?? 'unknown block')),
           ),
-        Expanded(flex: 3, child: Center(child: CustomPaint(
-          painter: runtime.turtle, size: const Size(640, 480),
+        Expanded(flex: 3, child: Center(child: GestureDetector(
+          key: const Key('stage'),
+          behavior: HitTestBehavior.opaque,
+          onTap: _clickStage,
+          child: CustomPaint(painter: runtime.turtle, size: const Size(640, 480)),
         ))),
         const Divider(height: 1),
         Expanded(flex: 2, child: ListView.builder(
@@ -180,6 +206,7 @@ class AnyamExecutionController extends ChangeNotifier {
   bool _pauseAfterStep = false;
   int steps = 0;
   String? currentBlockId;
+  Future<void> Function()? onClicked; // set by a run with a click script
   AnyamRuntimeDiagnostic? diagnostic;
   static const int maxSteps = 5000;
 
@@ -403,10 +430,11 @@ class AnyamTurtle extends CustomPainter {
     final radians = _heading * math.pi / 180;
     _x += math.cos(radians) * distance;
     _y += math.sin(radians) * distance;
-    _path.lineTo(_x, _y);
+    penDown ? _path.lineTo(_x, _y) : _path.moveTo(_x, _y);
   }
+  bool penDown = true;
   void turn(num degrees) { _heading += degrees; }
-  void reset() { _path.reset(); _x = 0; _y = 0; _heading = 0; _path.moveTo(0, 0); }
+  void reset() { penDown = true; _path.reset(); _x = 0; _y = 0; _heading = 0; _path.moveTo(0, 0); }
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
@@ -421,4 +449,16 @@ class AnyamTurtle extends CustomPainter {
   bool shouldRepaint(covariant AnyamTurtle oldDelegate) => true;
 }
 ''',
-}, '  ', indentBody: false, supportedFeatures: {CodegenFeature.movement, CodegenFeature.variables, CodegenFeature.binaryExpressions, CodegenFeature.conditionals, CodegenFeature.repeat, CodegenFeature.customOperations});
+  },
+  '  ',
+  indentBody: false,
+  supportedFeatures: {
+    CodegenFeature.movement,
+    CodegenFeature.variables,
+    CodegenFeature.binaryExpressions,
+    CodegenFeature.conditionals,
+    CodegenFeature.repeat,
+    CodegenFeature.customOperations,
+    CodegenFeature.eventHandlers,
+  },
+);

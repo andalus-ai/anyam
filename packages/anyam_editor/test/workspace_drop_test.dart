@@ -3,17 +3,25 @@ import 'package:anyam_core/anyam_core.dart';
 import 'package:anyam_editor/anyam_editor.dart';
 
 BlockDef _def(String type, String shape, {List<String> slots = const []}) =>
-    BlockDef(type, type, shape, 0xFF000000, const {}, (_, __) => Object(),
-        slots: slots);
+    BlockDef(
+      type,
+      type,
+      shape,
+      0xFF000000,
+      const {},
+      (_, __) => Object(),
+      slots: slots,
+    );
 
 void main() {
   late Workspace workspace;
 
   setUp(() {
-    final registry = BlockRegistry()
-      ..register(_def('statement', 'stack'))
-      ..register(_def('container', 'stack', slots: ['body']))
-      ..register(_def('reporter', 'reporter'));
+    final registry =
+        BlockRegistry()
+          ..register(_def('statement', 'stack'))
+          ..register(_def('container', 'stack', slots: ['body']))
+          ..register(_def('reporter', 'reporter'));
     workspace = Workspace(registry);
   });
 
@@ -30,8 +38,7 @@ void main() {
 
   test('moves a statement into a nested slot exactly once', () {
     final statement = Block('s', 'statement', const {});
-    final container =
-        Block('p', 'container', const {}, {'body': <Block>[]});
+    final container = Block('p', 'container', const {}, {'body': <Block>[]});
     workspace.blocks = [statement, container];
 
     workspace.drop(statement, parent: 'p', slot: 'body', index: 0);
@@ -69,8 +76,9 @@ void main() {
     workspace.floatSelected(a, 56, 32, ['a', 'b']);
 
     expect(workspace.blocks, hasLength(2));
-    expect(workspace.blocks.first.at, (56.0, 32.0));
-    expect(workspace.blocks.last.at, (120.0, 96.0));
+    // The dragged block comes to the front, as a single drag does.
+    expect(workspace.blocks.first.at, (120.0, 96.0));
+    expect(workspace.blocks.last.at, (56.0, 32.0));
 
     workspace.undo();
     expect(workspace.blocks.map((block) => block.id), ['a', 'b']);
@@ -84,7 +92,9 @@ void main() {
     final a = Block('a', 'statement', const {}).place((8, 12));
     final b = Block('b', 'statement', const {}).place((32, 48));
     final nested = Block('nested', 'statement', const {});
-    final parent = Block('parent', 'container', const {}, {'body': [nested]}).place((64, 72));
+    final parent = Block('parent', 'container', const {}, {
+      'body': [nested],
+    }).place((64, 72));
     workspace.blocks = [a, b, parent];
 
     workspace.moveFloatingBlocks(['a', 'b', 'nested'], 16, -20);
@@ -102,12 +112,15 @@ void main() {
     ]);
   });
 
-  test('does not create history for a nudge with no matching floating blocks', () {
-    workspace.blocks = [Block('a', 'statement', const {})];
-    workspace.moveFloatingBlocks(['missing'], 1, 0);
-    workspace.undo();
-    expect(workspace.blocks.single.id, 'a');
-  });
+  test(
+    'does not create history for a nudge with no matching floating blocks',
+    () {
+      workspace.blocks = [Block('a', 'statement', const {})];
+      workspace.moveFloatingBlocks(['missing'], 1, 0);
+      workspace.undo();
+      expect(workspace.blocks.single.id, 'a');
+    },
+  );
 
   test('removes a multi-selection as one undoable edit', () {
     final a = Block('a', 'statement', const {});
@@ -150,5 +163,4 @@ void main() {
 
     expect(workspace.canDrop(statement, parent: 'loose', slot: 'body'), isTrue);
   });
-
 }

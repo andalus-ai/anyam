@@ -26,7 +26,9 @@ class TemplateManifest {
     }
     final rawVariables = decoded['variables'];
     if (rawVariables is! Map<String, dynamic>) {
-      throw const FormatException('Template manifest must declare a variables object.');
+      throw const FormatException(
+        'Template manifest must declare a variables object.',
+      );
     }
     final variables = <String, TemplateVariable>{};
     for (final entry in rawVariables.entries) {
@@ -58,12 +60,16 @@ class TemplateManifest {
   }
 
   void validateVariables(Map<String, Object?> values) {
-    final missing = variables.entries
-        .where((entry) => entry.value.required &&
-            (!values.containsKey(entry.key) || values[entry.key] == null))
-        .map((entry) => entry.key)
-        .toList()
-      ..sort();
+    final missing =
+        variables.entries
+            .where(
+              (entry) =>
+                  entry.value.required &&
+                  (!values.containsKey(entry.key) || values[entry.key] == null),
+            )
+            .map((entry) => entry.key)
+            .toList()
+          ..sort();
     if (missing.isNotEmpty) {
       throw ArgumentError(
         'Template "$id" is missing required variables: ${missing.join(', ')}.',

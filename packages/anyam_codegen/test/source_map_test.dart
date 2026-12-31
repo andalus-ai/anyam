@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 void main() {
   test('maps blocks to generated lines in every language', () {
     final program = Program([
-      Repeat('r', NumLit(2), [Move('m', NumLit(10))])
+      Repeat('r', NumLit(2), [Move('m', NumLit(10))]),
     ]);
     for (final language in targets.keys) {
       final out = generateMapped(program, language);

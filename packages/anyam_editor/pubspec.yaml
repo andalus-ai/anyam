@@ -1,7 +1,7 @@
 name: anyam_editor
 publish_to: none
 environment:
-  sdk: ^3.4.0
+  sdk: ^3.7.0
 dependencies:
   anyam_lessons: {path: ../anyam_lessons}
   flutter: {sdk: flutter}
@@ -12,3 +12,9 @@ dependencies:
   shared_preferences: ^2.3.0
   flutter_test:
     sdk: flutter
+dev_dependencies:
+  anyam_extension_control: {path: ../../extensions/anyam_extension_control}
+  anyam_extension_looks: {path: ../../extensions/anyam_extension_looks}
+  anyam_extension_math: {path: ../../extensions/anyam_extension_math}
+  anyam_extension_motion: {path: ../../extensions/anyam_extension_motion}
+  anyam_extension_variables: {path: ../../extensions/anyam_extension_variables}

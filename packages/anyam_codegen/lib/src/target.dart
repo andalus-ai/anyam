@@ -1,7 +1,12 @@
 /// A target's templates and formatting conventions.
 class Target {
-  const Target(this.templates, this.indent,
-      {this.emptyBody = '', this.indentBody = false, this.supportedFeatures});
+  const Target(
+    this.templates,
+    this.indent, {
+    this.emptyBody = '',
+    this.indentBody = false,
+    this.supportedFeatures,
+  });
 
   final Map<String, String> templates;
   final String indent, emptyBody;
@@ -22,7 +27,6 @@ enum CodegenFeature {
   customOperations,
 }
 
-
 /// Stable, validated diagnostic emitted by a source generator.
 class CodegenDiagnostic {
   const CodegenDiagnostic({
@@ -41,13 +45,12 @@ class CodegenException implements Exception {
   const CodegenException(this.diagnostic) : _diagnostics = null;
 
   CodegenException.multiple(List<CodegenDiagnostic> values)
-      : _diagnostics = List.unmodifiable(values),
-        diagnostic = values.first;
+    : _diagnostics = List.unmodifiable(values),
+      diagnostic = values.first;
 
   final CodegenDiagnostic diagnostic;
   final List<CodegenDiagnostic>? _diagnostics;
-  List<CodegenDiagnostic> get diagnostics =>
-      _diagnostics ?? [diagnostic];
+  List<CodegenDiagnostic> get diagnostics => _diagnostics ?? [diagnostic];
 
   @override
   String toString() => diagnostic.message;
@@ -56,7 +59,7 @@ class CodegenException implements Exception {
 /// Registry for named source-generation targets.
 class TargetRegistry {
   TargetRegistry([Map<String, Target>? entries])
-      : _entries = entries ?? <String, Target>{};
+    : _entries = entries ?? <String, Target>{};
 
   final Map<String, Target> _entries;
 
@@ -71,7 +74,9 @@ class TargetRegistry {
       throw ArgumentError.value(name, 'name', 'Target name cannot be empty.');
     }
     if (_entries.containsKey(normalized)) {
-      throw StateError('A code generation target named "$normalized" is already registered.');
+      throw StateError(
+        'A code generation target named "$normalized" is already registered.',
+      );
     }
     _entries[normalized] = target;
   }

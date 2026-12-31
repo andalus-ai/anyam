@@ -10,16 +10,18 @@ class Stage extends CustomPainter {
   void paint(Canvas c, Size s) {
     c.clipRect(Offset.zero & s);
     c.translate(s.width / 2, s.height / 2);
-    final p = Paint()
-      ..color = ink
-      ..strokeWidth = 3;
+    final p =
+        Paint()
+          ..color = ink
+          ..strokeWidth = 3;
     for (final (a, b) in ws.challenge?.lines ?? const <Segment>[]) {
       c.drawLine(
-          Offset(a.$1, a.$2),
-          Offset(b.$1, b.$2),
-          Paint()
-            ..color = const Color(0x33000000)
-            ..strokeWidth = 10);
+        Offset(a.$1, a.$2),
+        Offset(b.$1, b.$2),
+        Paint()
+          ..color = const Color(0x33000000)
+          ..strokeWidth = 10,
+      );
     }
     for (final (a, b) in ws.lines) {
       c.drawLine(a, b, p);
@@ -30,4 +32,3 @@ class Stage extends CustomPainter {
   @override
   bool shouldRepaint(Stage old) => true;
 }
-

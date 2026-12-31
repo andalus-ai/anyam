@@ -56,8 +56,14 @@ class Op {
 }
 
 class Block {
-  Block(this.id, this.type, this.values,
-      [this.slots = const {}, this.inputs = const {}, this.at]);
+  Block(
+    this.id,
+    this.type,
+    this.values, [
+    this.slots = const {},
+    this.inputs = const {},
+    this.at,
+  ]);
   final (double, double)? at; // set when loose on the canvas
   Block place((double, double)? to) =>
       Block(id, type, values, slots, inputs, to);
@@ -66,26 +72,36 @@ class Block {
   final Map<String, String> values;
   final Map<String, List<Block>> slots;
   Map<String, Object> toJson() => {
-        'id': id,
-        'type': type,
-        'values': values,
-        if (at != null) 'at': [at!.$1, at!.$2],
-        'inputs': {for (final e in inputs.entries) e.key: e.value.toJson()},
-        'slots': {
-          for (final e in slots.entries)
-            e.key: [for (final b in e.value) b.toJson()]
-        },
-      };
-  Block copyWith(
-          {Map<String, String>? values,
-          Map<String, List<Block>>? slots,
-          Map<String, Block>? inputs}) =>
-      Block(id, type, values ?? this.values, slots ?? this.slots,
-          inputs ?? this.inputs, at);
+    'id': id,
+    'type': type,
+    'values': values,
+    if (at != null) 'at': [at!.$1, at!.$2],
+    'inputs': {for (final e in inputs.entries) e.key: e.value.toJson()},
+    'slots': {
+      for (final e in slots.entries)
+        e.key: [for (final b in e.value) b.toJson()],
+    },
+  };
+  Block copyWith({
+    Map<String, String>? values,
+    Map<String, List<Block>>? slots,
+    Map<String, Block>? inputs,
+  }) => Block(
+    id,
+    type,
+    values ?? this.values,
+    slots ?? this.slots,
+    inputs ?? this.inputs,
+    at,
+  );
 }
 
 class CompileDiagnostic {
-  const CompileDiagnostic({required this.code, required this.message, this.blockId});
+  const CompileDiagnostic({
+    required this.code,
+    required this.message,
+    this.blockId,
+  });
   final String code;
   final String message;
   final String? blockId;
@@ -96,8 +112,8 @@ class CompileError implements Exception {
   final String message;
   final String code;
   final String? blockId;
-  CompileDiagnostic get diagnostic => CompileDiagnostic(
-      code: code, message: message, blockId: blockId);
+  CompileDiagnostic get diagnostic =>
+      CompileDiagnostic(code: code, message: message, blockId: blockId);
   @override
   String toString() => message;
 }
@@ -123,14 +139,18 @@ class Scope {
     return VarRef(v);
   }
 
-  List<Stmt> lower(List<Block> blocks) =>
-      [for (final b in blocks) _lowerStatement(b)];
+  List<Stmt> lower(List<Block> blocks) => [
+    for (final b in blocks) _lowerStatement(b),
+  ];
 
   Stmt _lowerStatement(Block block) {
     try {
       final lowered = registry[block.type].lower(block, this);
       if (lowered is! Stmt) {
-        throw CompileError('Block is not a statement.', code: 'invalid_statement');
+        throw CompileError(
+          'Block is not a statement.',
+          code: 'invalid_statement',
+        );
       }
       return lowered;
     } on CompileError catch (error) {
@@ -153,8 +173,11 @@ class Scope {
     if (p == null) return expr(b.values[key]!);
     final lowered = _lowerInput(p);
     if (lowered is! Expr) {
-      throw CompileError('Input is not a value.', code: 'invalid_input',
-          blockId: p.id);
+      throw CompileError(
+        'Input is not a value.',
+        code: 'invalid_input',
+        blockId: p.id,
+      );
     }
     return lowered;
   }
@@ -162,13 +185,19 @@ class Scope {
   Compare condition(Block b, String key) {
     final p = b.inputs[key];
     if (p == null) {
-      throw CompileError('Drop a comparison into the If block.',
-          code: 'missing_condition', blockId: b.id);
+      throw CompileError(
+        'Drop a comparison into the If block.',
+        code: 'missing_condition',
+        blockId: b.id,
+      );
     }
     final lowered = _lowerInput(p);
     if (lowered is! Compare) {
-      throw CompileError('Input is not a comparison.', code: 'invalid_condition',
-          blockId: p.id);
+      throw CompileError(
+        'Input is not a comparison.',
+        code: 'invalid_condition',
+        blockId: p.id,
+      );
     }
     return lowered;
   }
@@ -197,8 +226,15 @@ class ConnectorRules {
 /// Add a block to the language by registering one of these.
 class BlockDef {
   const BlockDef(
-      this.type, this.label, this.shape, this.color, this.defaults, this.lower,
-      {this.slots = const [], this.options = const {}});
+    this.type,
+    this.label,
+    this.shape,
+    this.color,
+    this.defaults,
+    this.lower, {
+    this.slots = const [],
+    this.options = const {},
+  });
   final List<String> slots; // nested statement lists
   final Map<String, List<String>> options; // dropdown inputs
   final String type, label, shape; // label uses {input} placeholders
@@ -208,19 +244,19 @@ class BlockDef {
 
   /// Connector contract: what this block is, and what each input accepts.
   // Compatibility adapter for integrations that still use string kinds.
-  String get kind => shape == 'hat'
-      ? 'event'
-      : shape == 'reporter' || shape == 'boolean' ? shape : 'statement';
+  String get kind =>
+      shape == 'hat'
+          ? 'event'
+          : shape == 'reporter' || shape == 'boolean'
+          ? shape
+          : 'statement';
 
-  ConnectorSpec get outputConnector => ConnectorSpec(
-        switch (kind) {
-          'reporter' => ConnectorKind.reporter,
-          'boolean' => ConnectorKind.boolean,
-          'event' => ConnectorKind.event,
-          _ => ConnectorKind.statement,
-        },
-        ConnectorDirection.output,
-      );
+  ConnectorSpec get outputConnector => ConnectorSpec(switch (kind) {
+    'reporter' => ConnectorKind.reporter,
+    'boolean' => ConnectorKind.boolean,
+    'event' => ConnectorKind.event,
+    _ => ConnectorKind.statement,
+  }, ConnectorDirection.output);
 
   ConnectorSpec? inputConnector(String key) {
     final inputKind = socket(key);
@@ -231,9 +267,10 @@ class BlockDef {
     );
   }
 
-  String? socket(String key) => key == 'name' || options.containsKey(key)
-      ? null
-      : (key == 'condition' ? 'boolean' : 'reporter');
+  String? socket(String key) =>
+      key == 'name' || options.containsKey(key)
+          ? null
+          : (key == 'condition' ? 'boolean' : 'reporter');
 }
 
 /// Implement this to add blocks without touching the editor.
@@ -284,7 +321,10 @@ class BlockRegistry {
   void register(BlockDef definition) {
     if (definition.type.trim().isEmpty) {
       throw ArgumentError.value(
-          definition.type, 'type', 'Block type cannot be blank.');
+        definition.type,
+        'type',
+        'Block type cannot be blank.',
+      );
     }
     if (_defs.containsKey(definition.type)) {
       throw StateError('Duplicate block type "${definition.type}".');
@@ -301,7 +341,10 @@ class BlockRegistry {
     final id = extension.id.trim();
     if (!RegExp(r'^[a-z][a-z0-9]*(?:[.-][a-z0-9]+)+$').hasMatch(id)) {
       throw ArgumentError.value(
-          extension.id, 'extension.id', 'Use a stable reverse-domain ID.');
+        extension.id,
+        'extension.id',
+        'Use a stable reverse-domain ID.',
+      );
     }
     if (_extensionIds.contains(id)) {
       throw StateError('Duplicate extension ID "$id".');
@@ -316,13 +359,15 @@ class BlockRegistry {
         staging._defs.keys.where(_defs.containsKey).toList();
     if (duplicateBlocks.isNotEmpty) {
       throw StateError(
-          'Extension "$id" duplicates block types: ${duplicateBlocks.join(', ')}.');
+        'Extension "$id" duplicates block types: ${duplicateBlocks.join(', ')}.',
+      );
     }
     final duplicateOperations =
         staging.ops.keys.where(ops.containsKey).toList();
     if (duplicateOperations.isNotEmpty) {
       throw StateError(
-          'Extension "$id" duplicates operations: ${duplicateOperations.join(', ')}.');
+        'Extension "$id" duplicates operations: ${duplicateOperations.join(', ')}.',
+      );
     }
 
     _defs.addAll(staging._defs);
@@ -345,11 +390,11 @@ class BlockRegistry {
     bool isEvent(Block b) => _defs[b.type]?.kind == 'event';
     final start = scope.lower([
       for (final b in blocks)
-        if (b.at == null && !isEvent(b)) b
+        if (b.at == null && !isEvent(b)) b,
     ]);
     return Program(start, [
       for (final b in blocks)
-        if (isEvent(b)) this[b.type].lower(b, scope) as EventHandler
+        if (isEvent(b)) this[b.type].lower(b, scope) as EventHandler,
     ]);
   }
 }

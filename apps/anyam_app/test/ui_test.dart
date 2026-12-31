@@ -16,8 +16,9 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     await t.pumpWidget(AnyamApp(appRegistry()));
-    return ProviderScope.containerOf(t.element(find.byType(HomePage)))
-        .read(workspace);
+    return ProviderScope.containerOf(
+      t.element(find.byType(HomePage)),
+    ).read(workspace);
   }
 
   for (final size in const [Size(1200, 800), Size(420, 800)]) {
@@ -41,7 +42,9 @@ void main() {
     }
 
     await drag(
-        'move', t.getCenter(find.byKey(const ValueKey('gap-null-body-0'))));
+      'move',
+      t.getCenter(find.byKey(const ValueKey('gap-null-body-0'))),
+    );
     expect(ws.blocks.single.at, isNull);
     await drag('turn', const Offset(500, 500));
     expect(ws.blocks.last.at, isNotNull);
@@ -85,8 +88,10 @@ void main() {
       await t.pump(const Duration(milliseconds: 150));
     }
     expect(ws.lines, hasLength(1));
-    expect(generate(ws.registry.compile(ws.blocks), 'Python', ws.registry.ops),
-        contains('turtle.onscreenclick(on_clicked)'));
+    expect(
+      generate(ws.registry.compile(ws.blocks), 'Python', ws.registry.ops),
+      contains('turtle.onscreenclick(on_clicked)'),
+    );
     expect(t.takeException(), isNull);
   });
 
@@ -141,10 +146,12 @@ void main() {
     await t.tap(find.byTooltip('Save'));
     await t.pumpAndSettle();
     await t.enterText(
-        find.descendant(
-            of: find.byType(AlertDialog),
-            matching: find.byType(TextFormField)),
-        'Square art');
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.byType(TextFormField),
+      ),
+      'Square art',
+    );
     await t.pump();
     await t.tap(find.widgetWithText(FilledButton, 'Save'));
     await t.pumpAndSettle();

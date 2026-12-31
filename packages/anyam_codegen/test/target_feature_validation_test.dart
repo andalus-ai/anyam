@@ -21,8 +21,7 @@ void main() {
         ]),
       ]);
 
-      final diagnostics =
-          validateTargetFeatures(program, target, 'Example');
+      final diagnostics = validateTargetFeatures(program, target, 'Example');
 
       expect(diagnostics.map((d) => d.blockId), [
         'repeat-1',
@@ -30,36 +29,36 @@ void main() {
         'if-1',
         'set-2',
       ]);
-      expect(
-        diagnostics.every((d) => d.code == 'unsupported_feature'),
-        isTrue,
-      );
+      expect(diagnostics.every((d) => d.code == 'unsupported_feature'), isTrue);
     });
 
-    test('generation throws all feature diagnostics before template lookup', () {
-      final program = Program([
-        Repeat('repeat-1', NumLit(2), const []),
-        Assign('set-1', 'score', NumLit(1), add: false),
-      ]);
-      final previous = Map<String, Target>.from(targets);
-      try {
-        targets['Example'] = target;
-        expect(
-          () => generate(program, 'Example'),
-          throwsA(
-            isA<CodegenException>().having(
-              (error) => error.diagnostics.length,
-              'diagnostic count',
-              2,
+    test(
+      'generation throws all feature diagnostics before template lookup',
+      () {
+        final program = Program([
+          Repeat('repeat-1', NumLit(2), const []),
+          Assign('set-1', 'score', NumLit(1), add: false),
+        ]);
+        final previous = Map<String, Target>.from(targets);
+        try {
+          targets['Example'] = target;
+          expect(
+            () => generate(program, 'Example'),
+            throwsA(
+              isA<CodegenException>().having(
+                (error) => error.diagnostics.length,
+                'diagnostic count',
+                2,
+              ),
             ),
-          ),
-        );
-      } finally {
-        targets
-          ..clear()
-          ..addAll(previous);
-      }
-    });
+          );
+        } finally {
+          targets
+            ..clear()
+            ..addAll(previous);
+        }
+      },
+    );
 
     test('legacy targets without declarations remain unchecked', () {
       const legacy = Target({'program': '{{body}}'}, '  ');

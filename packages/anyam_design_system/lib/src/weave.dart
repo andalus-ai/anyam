@@ -8,8 +8,7 @@ class Weave extends CustomPainter {
     for (var x = 0.0; x < s.width; x += 24) {
       for (var y = 0.0; y < s.height; y += 24) {
         final across = ((x + y) / 24).round().isEven;
-        c.drawRect(
-            Rect.fromLTWH(x, y, across ? 20 : 6, across ? 6 : 20), p);
+        c.drawRect(Rect.fromLTWH(x, y, across ? 20 : 6, across ? 6 : 20), p);
       }
     }
   }
@@ -17,4 +16,3 @@ class Weave extends CustomPainter {
   @override
   bool shouldRepaint(Weave old) => false;
 }
-

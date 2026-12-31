@@ -62,6 +62,15 @@ The execution inspector also shows the active nested source stack, repeat
 iteration progress, and the current numeric variable store. These frames are
 source-context frames, not function-call frames: the current language has no
 user-defined function calls.
+Variable watches can be added by identifier in the inspector. The selected
+watch list belongs to the workspace, while each displayed value is read from
+the currently restored VM checkpoint. Selecting an earlier trace event or
+stepping Back/Forward therefore updates watched values (including showing
+`<not set>` before a variable is initialized) without changing the watch list
+or re-executing instructions. A selected history boundary also exposes the
+variable mutations made by its incoming instruction, including each variable's
+previous and new value. Boundaries without variable mutations show no delta.
+Watch expressions remain intentionally limited to variable names.
 Restoring a checkpoint restores VM and captured workspace state without
 re-executing the program. Starting a new run clears the previous
 execution history. Click event handlers execute as a new VM run initialized
@@ -118,3 +127,34 @@ machine.restore(checkpoint);
 - The editor's 250-entry history is a bounded inspection/rewind window, not an
   unlimited event log.
 - External extension effects are not automatically captured or reversed.
+
+
+### Conditional variable breakpoints
+
+The editor can pause live execution when a numeric variable changes to a value
+that satisfies a conditional breakpoint. Enter a comparison such as
+`count >= 10`, `score == 100`, or `remaining != 0` in the debugger's
+Conditional breakpoints section. Supported operators are `==`, `!=`, `<`,
+`<=`, `>`, and `>=`; targets may be integer or decimal values, including
+negative values.
+
+Conditions are parsed as a variable identifier, comparison operator, and
+numeric literal. They do not evaluate arbitrary expressions or code. A
+breakpoint is checked only when its variable changes, so an unchanged value
+does not repeatedly pause execution. Breakpoints remain configured while
+moving through the current workspace's execution history and can be removed
+from the inspector.
+
+
+### Source block breakpoints
+
+A source breakpoint is attached to a visual block by selecting its circular
+marker on the canvas. Execution pauses **before** the VM executes the first
+instruction for that block. The marker is shown in the canvas and the
+Execution Inspector lists all configured source breakpoints.
+
+Breakpoints can be disabled temporarily or removed from the inspector. A
+disabled breakpoint remains configured and can be re-enabled. When execution
+resumes from a breakpoint, the paused instruction is allowed to run once rather
+than immediately triggering the same breakpoint again. A later loop iteration
+that returns to the block can trigger it again.

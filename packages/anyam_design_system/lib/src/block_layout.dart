@@ -60,19 +60,26 @@ class BlockLayoutGeometry {
   Rect get bounds => Offset.zero & size;
 
   Rect get headerRect => Rect.fromLTWH(
-        0,
-        0,
-        size.width,
-        size.height < metrics.headerHeight ? size.height : metrics.headerHeight,
-      );
+    0,
+    0,
+    size.width,
+    size.height < metrics.headerHeight ? size.height : metrics.headerHeight,
+  );
 
   Rect get cavityRect {
     if (!hasCavity) return Rect.zero;
     final left = metrics.cavityContentInset.clamp(0.0, size.width);
     final top = metrics.headerHeight.clamp(0.0, size.height);
-    final bottom =
-        (size.height - metrics.cavityBottomSpacing).clamp(top, size.height);
-    return Rect.fromLTRB(left, top, size.width < left ? left : size.width, bottom);
+    final bottom = (size.height - metrics.cavityBottomSpacing).clamp(
+      top,
+      size.height,
+    );
+    return Rect.fromLTRB(
+      left,
+      top,
+      size.width < left ? left : size.width,
+      bottom,
+    );
   }
 
   Offset get cavityContentOrigin =>
@@ -88,7 +95,8 @@ class BlockLayoutGeometry {
         (outline != null && !outline.contains(position))) {
       return BlockHitRegion.outside;
     }
-    if (hasCavity && cavityRect.contains(position)) return BlockHitRegion.cavity;
+    if (hasCavity && cavityRect.contains(position))
+      return BlockHitRegion.cavity;
     if (headerRect.contains(position)) return BlockHitRegion.header;
     return BlockHitRegion.outside;
   }
