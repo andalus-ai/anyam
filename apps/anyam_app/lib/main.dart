@@ -13,10 +13,13 @@ class AnyamApp extends StatelessWidget {
   final BlockRegistry registry;
   @override
   Widget build(BuildContext context) => ProviderScope(
-        overrides: [workspace.overrideWith((_) => Workspace(registry)..restoreProgress())],
-        child: MaterialApp(
-            debugShowCheckedModeBanner: false,
-            theme: anyamTheme,
-            home: const HomePage()),
-      );
+    overrides: [
+      workspace.overrideWith((_) => Workspace(registry)..restoreProgress()),
+    ],
+    child: MaterialApp(
+      debugShowCheckedModeBanner: false,
+      theme: anyamTheme,
+      home: const HomePage(),
+    ),
+  );
 }

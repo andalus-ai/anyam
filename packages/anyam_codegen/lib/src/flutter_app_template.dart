@@ -32,12 +32,16 @@ class FlutterAppTemplate {
 
   Map<String, String> generate(FlutterAppOptions options) {
     _validate(options);
-    final className = options.name
-        .split('_')
-        .map((part) => part.isEmpty
-            ? ''
-            : '${part[0].toUpperCase()}${part.substring(1)}')
-        .join();
+    final className =
+        options.name
+            .split('_')
+            .map(
+              (part) =>
+                  part.isEmpty
+                      ? ''
+                      : '${part[0].toUpperCase()}${part.substring(1)}',
+            )
+            .join();
 
     return TemplateRenderer(root: templateRoot).render('flutter/basic', {
       'name': options.name,
@@ -51,17 +55,26 @@ class FlutterAppTemplate {
 
   void _validate(FlutterAppOptions options) {
     if (!RegExp(r'^[a-z][a-z0-9_]*$').hasMatch(options.name)) {
-      throw ArgumentError.value(options.name, 'name',
-          'Must be a valid Dart package name: lowercase letters, digits, '
-          'and underscores, starting with a lowercase letter.');
+      throw ArgumentError.value(
+        options.name,
+        'name',
+        'Must be a valid Dart package name: lowercase letters, digits, '
+            'and underscores, starting with a lowercase letter.',
+      );
     }
     if (options.description.trim().isEmpty) {
       throw ArgumentError.value(
-          options.description, 'description', 'Must not be empty.');
+        options.description,
+        'description',
+        'Must not be empty.',
+      );
     }
     if (options.displayName != null && options.displayName!.trim().isEmpty) {
-      throw ArgumentError.value(options.displayName, 'displayName',
-          'Must not be empty when supplied.');
+      throw ArgumentError.value(
+        options.displayName,
+        'displayName',
+        'Must not be empty when supplied.',
+      );
     }
   }
 }

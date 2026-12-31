@@ -56,17 +56,17 @@ class BytecodeInstruction {
   final List<BytecodeSourceSpan> sourceSpans;
 
   BytecodeInstruction withJumpTarget(int target) => BytecodeInstruction(
-        op: op,
-        blockId: blockId,
-        expression: expression,
-        condition: condition,
-        name: name,
-        add: add,
-        arguments: arguments,
-        jumpTarget: target,
-        loopStart: loopStart,
-        sourceSpans: sourceSpans,
-      );
+    op: op,
+    blockId: blockId,
+    expression: expression,
+    condition: condition,
+    name: name,
+    add: add,
+    arguments: arguments,
+    jumpTarget: target,
+    loopStart: loopStart,
+    sourceSpans: sourceSpans,
+  );
 }
 
 /// Immutable, deterministic instruction stream for one compiled program.
@@ -94,7 +94,6 @@ class BytecodeProgram {
     _validate(immutable);
     return BytecodeProgram._(immutable, _signature(immutable));
   }
-
 
   static void _validate(List<BytecodeInstruction> instructions) {
     final loopStack = <int>[];
@@ -151,7 +150,10 @@ class BytecodeProgram {
         if (parentSpan != null &&
             (span.start < parentSpan.start ||
                 span.endExclusive > parentSpan.endExclusive)) {
-          invalid(index, 'source spans must be ordered from outermost to innermost.');
+          invalid(
+            index,
+            'source spans must be ordered from outermost to innermost.',
+          );
         }
         parentSpan = span;
       }
@@ -159,13 +161,20 @@ class BytecodeProgram {
         case BytecodeOp.move:
         case BytecodeOp.turn:
           if (instruction.expression == null) {
-            invalid(index, 'expression is required for ${instruction.op.name}.');
+            invalid(
+              index,
+              'expression is required for ${instruction.op.name}.',
+            );
           }
           validateExpression(instruction.expression!, index);
         case BytecodeOp.assign:
-          if (instruction.expression == null || instruction.name == null ||
+          if (instruction.expression == null ||
+              instruction.name == null ||
               instruction.name!.isEmpty) {
-            invalid(index, 'assign requires an expression and a non-empty name.');
+            invalid(
+              index,
+              'assign requires an expression and a non-empty name.',
+            );
           }
           validateExpression(instruction.expression!, index);
         case BytecodeOp.custom:
@@ -199,7 +208,10 @@ class BytecodeProgram {
           final enter = instructions[loopStart];
           if (enter.op != BytecodeOp.loopEnter ||
               enter.jumpTarget != index + 1) {
-            invalid(index, 'loopEnter must target the instruction after loopNext.');
+            invalid(
+              index,
+              'loopEnter must target the instruction after loopNext.',
+            );
           }
           loopStack.removeLast();
       }
@@ -243,7 +255,7 @@ class BytecodeProgram {
                   'endExclusive': span.endExclusive,
                 },
             ],
-          }
+          },
       ]);
 }
 
@@ -258,72 +270,90 @@ class BytecodeCompiler {
       final start = code.length;
       switch (statement) {
         case Move():
-          code.add(BytecodeInstruction(
-            op: BytecodeOp.move,
-            blockId: statement.blockId,
-            expression: statement.steps,
-          ));
+          code.add(
+            BytecodeInstruction(
+              op: BytecodeOp.move,
+              blockId: statement.blockId,
+              expression: statement.steps,
+            ),
+          );
         case Turn():
-          code.add(BytecodeInstruction(
-            op: BytecodeOp.turn,
-            blockId: statement.blockId,
-            expression: statement.degrees,
-          ));
+          code.add(
+            BytecodeInstruction(
+              op: BytecodeOp.turn,
+              blockId: statement.blockId,
+              expression: statement.degrees,
+            ),
+          );
         case Assign():
-          code.add(BytecodeInstruction(
-            op: BytecodeOp.assign,
-            blockId: statement.blockId,
-            expression: statement.value,
-            name: statement.name,
-            add: statement.add,
-          ));
+          code.add(
+            BytecodeInstruction(
+              op: BytecodeOp.assign,
+              blockId: statement.blockId,
+              expression: statement.value,
+              name: statement.name,
+              add: statement.add,
+            ),
+          );
         case Custom():
-          code.add(BytecodeInstruction(
-            op: BytecodeOp.custom,
-            blockId: statement.blockId,
-            name: statement.op,
-            arguments: Map.unmodifiable(statement.args),
-          ));
+          code.add(
+            BytecodeInstruction(
+              op: BytecodeOp.custom,
+              blockId: statement.blockId,
+              name: statement.op,
+              arguments: Map.unmodifiable(statement.args),
+            ),
+          );
         case If():
           final branchIndex = code.length;
-          code.add(BytecodeInstruction(
-            op: BytecodeOp.jumpIfFalse,
-            blockId: statement.blockId,
-            condition: statement.condition,
-          ));
+          code.add(
+            BytecodeInstruction(
+              op: BytecodeOp.jumpIfFalse,
+              blockId: statement.blockId,
+              condition: statement.condition,
+            ),
+          );
           _compileStatements(statement.then, code, spans);
           if (statement.orElse.isEmpty) {
             code[branchIndex] = code[branchIndex].withJumpTarget(code.length);
           } else {
             final endJumpIndex = code.length;
-            code.add(BytecodeInstruction(
-              op: BytecodeOp.jump,
-              blockId: statement.blockId,
-            ));
+            code.add(
+              BytecodeInstruction(
+                op: BytecodeOp.jump,
+                blockId: statement.blockId,
+              ),
+            );
             code[branchIndex] = code[branchIndex].withJumpTarget(code.length);
             _compileStatements(statement.orElse, code, spans);
             code[endJumpIndex] = code[endJumpIndex].withJumpTarget(code.length);
           }
         case Repeat():
           final enterIndex = code.length;
-          code.add(BytecodeInstruction(
-            op: BytecodeOp.loopEnter,
-            blockId: statement.blockId,
-            expression: statement.count,
-          ));
+          code.add(
+            BytecodeInstruction(
+              op: BytecodeOp.loopEnter,
+              blockId: statement.blockId,
+              expression: statement.count,
+            ),
+          );
           _compileStatements(statement.body, code, spans);
-          code.add(BytecodeInstruction(
-            op: BytecodeOp.loopNext,
-            blockId: statement.blockId,
-            loopStart: enterIndex,
-          ));
+          code.add(
+            BytecodeInstruction(
+              op: BytecodeOp.loopNext,
+              blockId: statement.blockId,
+              loopStart: enterIndex,
+            ),
+          );
           code[enterIndex] = code[enterIndex].withJumpTarget(code.length);
       }
-      spans.add(BytecodeSourceSpan(
-        blockId: statement.blockId,
-        start: start,
-        endExclusive: code.length,
-      ));
+      spans.add(
+        BytecodeSourceSpan(
+          blockId: statement.blockId,
+          start: start,
+          endExclusive: code.length,
+        ),
+      );
     }
   }
 
@@ -347,11 +377,11 @@ class BytecodeCompiler {
             for (final span in spans)
               if (span.start <= pc && pc < span.endExclusive) span,
           ]..sort((a, b) {
-              final byStart = a.start.compareTo(b.start);
-              return byStart != 0
-                  ? byStart
-                  : b.endExclusive.compareTo(a.endExclusive);
-            }),
+            final byStart = a.start.compareTo(b.start);
+            return byStart != 0
+                ? byStart
+                : b.endExclusive.compareTo(a.endExclusive);
+          }),
         ),
     ];
     return BytecodeProgram(mapped);
@@ -406,11 +436,11 @@ class LoopFrame {
   final String blockId;
 
   LoopFrame decrement() => LoopFrame(
-        loopStart: loopStart,
-        remaining: remaining - 1,
-        total: total,
-        blockId: blockId,
-      );
+    loopStart: loopStart,
+    remaining: remaining - 1,
+    total: total,
+    blockId: blockId,
+  );
 }
 
 /// One active source-level context at the current instruction boundary.
@@ -449,9 +479,9 @@ class MachineSnapshot {
     required this.stepsExecuted,
     required List<MachineTraceEvent> trace,
     this.diagnostic,
-  })  : variables = Map.unmodifiable(variables),
-        loopFrames = List.unmodifiable(loopFrames),
-        trace = List.unmodifiable(trace);
+  }) : variables = Map.unmodifiable(variables),
+       loopFrames = List.unmodifiable(loopFrames),
+       trace = List.unmodifiable(trace);
 
   final String programSignature;
   final int programCounter;
@@ -511,28 +541,30 @@ class AnyamMachine {
           break;
         }
       }
-      frames.add(MachineExecutionFrame(
-        blockId: span.blockId,
-        kind: loop == null ? 'statement' : 'loop',
-        depth: depth,
-        start: span.start,
-        endExclusive: span.endExclusive,
-        iteration: loop == null ? null : loop.total - loop.remaining + 1,
-        totalIterations: loop?.total,
-      ));
+      frames.add(
+        MachineExecutionFrame(
+          blockId: span.blockId,
+          kind: loop == null ? 'statement' : 'loop',
+          depth: depth,
+          start: span.start,
+          endExclusive: span.endExclusive,
+          iteration: loop == null ? null : loop.total - loop.remaining + 1,
+          totalIterations: loop?.total,
+        ),
+      );
     }
     return List.unmodifiable(frames);
   }
 
   num _eval(Expr expression) => switch (expression) {
-        NumLit(:final value) => value,
-        VarRef(:final name) => variables[name] ?? 0,
-        Binary(:final left, :final op, :final right) => switch (op) {
-            '+' => _eval(left) + _eval(right),
-            '-' => _eval(left) - _eval(right),
-            _ => _eval(left) * _eval(right),
-          },
-      };
+    NumLit(:final value) => value,
+    VarRef(:final name) => variables[name] ?? 0,
+    Binary(:final left, :final op, :final right) => switch (op) {
+      '+' => _eval(left) + _eval(right),
+      '-' => _eval(left) - _eval(right),
+      _ => _eval(left) * _eval(right),
+    },
+  };
 
   bool _evalCondition(Compare condition) {
     final left = _eval(condition.left);
@@ -597,7 +629,8 @@ class AnyamMachine {
           final operation = ops[instruction.name];
           if (operation == null) {
             throw StateError(
-                'No runtime implementation is registered for "${instruction.name}".');
+              'No runtime implementation is registered for "${instruction.name}".',
+            );
           }
           operation.run(turtle, {
             for (final entry in instruction.arguments.entries)
@@ -605,9 +638,10 @@ class AnyamMachine {
           });
           programCounter++;
         case BytecodeOp.jumpIfFalse:
-          programCounter = _evalCondition(instruction.condition!)
-              ? programCounter + 1
-              : instruction.jumpTarget!;
+          programCounter =
+              _evalCondition(instruction.condition!)
+                  ? programCounter + 1
+                  : instruction.jumpTarget!;
         case BytecodeOp.jump:
           programCounter = instruction.jumpTarget!;
         case BytecodeOp.loopEnter:
@@ -615,12 +649,14 @@ class AnyamMachine {
           if (count <= 0) {
             programCounter = instruction.jumpTarget!;
           } else {
-            _loopFrames.add(LoopFrame(
-              loopStart: programCounter,
-              remaining: count,
-              total: count,
-              blockId: instruction.blockId,
-            ));
+            _loopFrames.add(
+              LoopFrame(
+                loopStart: programCounter,
+                remaining: count,
+                total: count,
+                blockId: instruction.blockId,
+              ),
+            );
             programCounter++;
           }
         case BytecodeOp.loopNext:
@@ -637,15 +673,16 @@ class AnyamMachine {
             programCounter++;
           }
       }
-      status = programCounter >= program.instructions.length
-          ? MachineStatus.completed
-          : MachineStatus.paused;
+      status =
+          programCounter >= program.instructions.length
+              ? MachineStatus.completed
+              : MachineStatus.paused;
     } catch (error) {
       diagnostic = MachineDiagnostic(
-        code: instruction.op == BytecodeOp.custom &&
-                ops[instruction.name] == null
-            ? 'unknown_runtime_operation'
-            : 'runtime_error',
+        code:
+            instruction.op == BytecodeOp.custom && ops[instruction.name] == null
+                ? 'unknown_runtime_operation'
+                : 'runtime_error',
         message: 'Execution failed: $error',
         blockId: instruction.blockId,
         step: stepsExecuted,
@@ -686,15 +723,15 @@ class AnyamMachine {
   }
 
   MachineSnapshot snapshot() => MachineSnapshot(
-        programSignature: program.signature,
-        programCounter: programCounter,
-        variables: variables,
-        loopFrames: _loopFrames,
-        status: status,
-        stepsExecuted: stepsExecuted,
-        trace: trace,
-        diagnostic: diagnostic,
-      );
+    programSignature: program.signature,
+    programCounter: programCounter,
+    variables: variables,
+    loopFrames: _loopFrames,
+    status: status,
+    stepsExecuted: stepsExecuted,
+    trace: trace,
+    diagnostic: diagnostic,
+  );
 
   /// Restores all VM-owned state. Does not rewind turtle/extension side effects.
   void restore(MachineSnapshot snapshot) {
@@ -704,7 +741,9 @@ class AnyamMachine {
     if (snapshot.programCounter < 0 ||
         snapshot.programCounter > program.instructions.length) {
       throw ArgumentError.value(
-          snapshot.programCounter, 'snapshot.programCounter');
+        snapshot.programCounter,
+        'snapshot.programCounter',
+      );
     }
     programCounter = snapshot.programCounter;
     variables

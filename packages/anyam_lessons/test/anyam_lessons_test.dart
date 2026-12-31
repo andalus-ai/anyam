@@ -16,7 +16,7 @@ void main() {
       for (final (a, b) in square.lines.reversed) ...[
         (b, ((a.$1 + b.$1) / 2, (a.$2 + b.$2) / 2)),
         (((a.$1 + b.$1) / 2, (a.$2 + b.$2) / 2), a),
-      ]
+      ],
     ];
     expect(square.matches(drawn), isTrue);
   });
@@ -24,11 +24,12 @@ void main() {
   test('a missing side or a gap does not count', () {
     expect(square.matches(square.lines.sublist(1)), isFalse);
     expect(
-        square.matches([
-          ((0, 0), (40, 0)),
-          ((60, 0), (100, 0)),
-          ...square.lines.sublist(1),
-        ]),
-        isFalse);
+      square.matches([
+        ((0, 0), (40, 0)),
+        ((60, 0), (100, 0)),
+        ...square.lines.sublist(1),
+      ]),
+      isFalse,
+    );
   });
 }

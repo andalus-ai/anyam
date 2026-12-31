@@ -21,14 +21,18 @@ void main() {
   (_Turtle, AnyamMachine) run(List<Block> blocks) {
     final turtle = _Turtle();
     final machine = AnyamMachine(
-        BytecodeCompiler().compile(registry.compile(blocks).body), turtle,
-        ops: registry.ops);
+      BytecodeCompiler().compile(registry.compile(blocks).body),
+      turtle,
+      ops: registry.ops,
+    );
     expect(machine.run(), MachineStatus.completed);
     return (turtle, machine);
   }
 
   test('say reaches the host and every export', () {
-    final blocks = [Block('a', 'say', const {'value': '7'})];
+    final blocks = [
+      Block('a', 'say', const {'value': '7'}),
+    ];
     expect(run(blocks).$1.log, ['say 7']);
     final program = registry.compile(blocks);
     String code(String language) => generate(program, language, registry.ops);

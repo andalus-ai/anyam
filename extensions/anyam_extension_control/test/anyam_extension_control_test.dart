@@ -21,8 +21,10 @@ void main() {
   (_Turtle, AnyamMachine) run(List<Block> blocks) {
     final turtle = _Turtle();
     final machine = AnyamMachine(
-        BytecodeCompiler().compile(registry.compile(blocks).body), turtle,
-        ops: registry.ops);
+      BytecodeCompiler().compile(registry.compile(blocks).body),
+      turtle,
+      ops: registry.ops,
+    );
     expect(machine.run(), MachineStatus.completed);
     return (turtle, machine);
   }
@@ -30,23 +32,32 @@ void main() {
   Block move(String id) => Block(id, 'move', const {'steps': '3'});
 
   test('repeat runs its body that many times', () {
-    final repeat = Block('r', 'repeat', const {'count': '3'}, {
-      'body': [move('a')]
-    });
+    final repeat = Block(
+      'r',
+      'repeat',
+      const {'count': '3'},
+      {
+        'body': [move('a')],
+      },
+    );
     expect(run([repeat]).$1.log, ['move 3', 'move 3', 'move 3']);
   });
 
   test('if without a comparison is a compile error', () {
-    final block = Block('i', 'if', const {'condition': ''},
-        {'body': <Block>[], 'else': <Block>[]});
+    final block = Block(
+      'i',
+      'if',
+      const {'condition': ''},
+      {'body': <Block>[], 'else': <Block>[]},
+    );
     expect(() => registry.compile([block]), throwsA(isA<CompileError>()));
   });
 
   test('a clicked block becomes a handler, not part of Start', () {
     final program = registry.compile([
       Block('c', 'clicked', const {}, {
-        'body': [move('a')]
-      })
+        'body': [move('a')],
+      }),
     ]);
     expect(program.body, isEmpty);
     expect(program.handlers.single.event, 'clicked');

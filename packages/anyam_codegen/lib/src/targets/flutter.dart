@@ -1,17 +1,27 @@
 import '../target.dart';
 
-const flutterTarget = Target({
-  'move': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nruntime.turtle.move({{n}});\nruntime.captureSnapshot('{{blockId}}', controller.steps);",
-  'turn': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nruntime.turtle.turn({{n}});\nruntime.captureSnapshot('{{blockId}}', controller.steps);",
-  'set': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nv_{{name}} = {{n}};\nruntime.recordVariable('{{blockId}}', '{{name}}', v_{{name}}, controller.steps);",
-  'add': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nv_{{name}} += {{n}};\nruntime.recordVariable('{{blockId}}', '{{name}}', v_{{name}}, controller.steps);",
-  'repeat': "for (var i{{d}} = 0, total{{d}} = ({{n}}).toInt(); i{{d}} < total{{d}}; i{{d}}++) {\nif (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nruntime.recordLoop('{{blockId}}', i{{d}} + 1, total{{d}}, controller.steps);\n{{body}}\n}",
-  'if': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nif (runtime.recordDecision('{{blockId}}', '{{c}}', ({{c}}), controller.steps)) {\n{{body}}\n}",
-  'else': 'else {\n{{body}}\n}',
-  'visit': "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');",
-  'event': 'Future<void> on_{{name}}() async {\n{{body}}\n}\ncontroller.onClicked = on_{{name}};',
-  'decl': "  num v_{{name}} = 0;\nruntime.variables['{{name}}'] = v_{{name}};",
-  'program': r'''
+const flutterTarget = Target(
+  {
+    'move':
+        "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nruntime.turtle.move({{n}});\nruntime.captureSnapshot('{{blockId}}', controller.steps);",
+    'turn':
+        "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nruntime.turtle.turn({{n}});\nruntime.captureSnapshot('{{blockId}}', controller.steps);",
+    'set':
+        "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nv_{{name}} = {{n}};\nruntime.recordVariable('{{blockId}}', '{{name}}', v_{{name}}, controller.steps);",
+    'add':
+        "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nv_{{name}} += {{n}};\nruntime.recordVariable('{{blockId}}', '{{name}}', v_{{name}}, controller.steps);",
+    'repeat':
+        "for (var i{{d}} = 0, total{{d}} = ({{n}}).toInt(); i{{d}} < total{{d}}; i{{d}}++) {\nif (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nruntime.recordLoop('{{blockId}}', i{{d}} + 1, total{{d}}, controller.steps);\n{{body}}\n}",
+    'if':
+        "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');\nif (runtime.recordDecision('{{blockId}}', '{{c}}', ({{c}}), controller.steps)) {\n{{body}}\n}",
+    'else': 'else {\n{{body}}\n}',
+    'visit':
+        "if (!await controller.beforeStep('{{blockId}}')) return;\nruntime.visit('{{blockId}}');",
+    'event':
+        'Future<void> on_{{name}}() async {\n{{body}}\n}\ncontroller.onClicked = on_{{name}};',
+    'decl':
+        "  num v_{{name}} = 0;\nruntime.variables['{{name}}'] = v_{{name}};",
+    'program': r'''
 import 'dart:async';
 import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
@@ -439,4 +449,16 @@ class AnyamTurtle extends CustomPainter {
   bool shouldRepaint(covariant AnyamTurtle oldDelegate) => true;
 }
 ''',
-}, '  ', indentBody: false, supportedFeatures: {CodegenFeature.movement, CodegenFeature.variables, CodegenFeature.binaryExpressions, CodegenFeature.conditionals, CodegenFeature.repeat, CodegenFeature.customOperations, CodegenFeature.eventHandlers});
+  },
+  '  ',
+  indentBody: false,
+  supportedFeatures: {
+    CodegenFeature.movement,
+    CodegenFeature.variables,
+    CodegenFeature.binaryExpressions,
+    CodegenFeature.conditionals,
+    CodegenFeature.repeat,
+    CodegenFeature.customOperations,
+    CodegenFeature.eventHandlers,
+  },
+);

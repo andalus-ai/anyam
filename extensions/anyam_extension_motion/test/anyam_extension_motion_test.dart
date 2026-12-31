@@ -20,19 +20,30 @@ void main() {
   (_Turtle, AnyamMachine) run(List<Block> blocks) {
     final turtle = _Turtle();
     final machine = AnyamMachine(
-        BytecodeCompiler().compile(registry.compile(blocks).body), turtle,
-        ops: registry.ops);
+      BytecodeCompiler().compile(registry.compile(blocks).body),
+      turtle,
+      ops: registry.ops,
+    );
     expect(machine.run(), MachineStatus.completed);
     return (turtle, machine);
   }
 
   test('square draws four equal sides', () {
-    final log = run([Block('a', 'square', const {'size': '10'})]).$1.log;
-    expect(log, [for (var i = 0; i < 4; i++) ...['move 10', 'turn 90']]);
+    final log =
+        run([
+          Block('a', 'square', const {'size': '10'}),
+        ]).$1.log;
+    expect(log, [
+      for (var i = 0; i < 4; i++) ...['move 10', 'turn 90'],
+    ]);
   });
 
   test('turn accepts a negative angle', () {
-    expect(run([Block('a', 'turn', const {'degrees': '-90'})]).$1.log,
-        ['turn -90']);
+    expect(
+      run([
+        Block('a', 'turn', const {'degrees': '-90'}),
+      ]).$1.log,
+      ['turn -90'],
+    );
   });
 }

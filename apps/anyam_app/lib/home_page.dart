@@ -11,30 +11,41 @@ class HomePage extends ConsumerWidget {
     Widget action(IconData icon, String tip, VoidCallback run) =>
         IconButton(icon: Icon(icon), tooltip: tip, onPressed: run);
     return Scaffold(
-      appBar: AppBar(title: const Text('Anyam'), actions: [
-        action(Icons.undo, 'Undo', ws.undo),
-        action(Icons.redo, 'Redo', ws.redo),
-        action(Icons.save, 'Save', () => showSaveProject(context, ws)),
-        action(
-            Icons.folder_open, 'Open saved', () => showOpenProject(context, ws)),
-        FilledButton(
+      appBar: AppBar(
+        title: const Text('Anyam'),
+        actions: [
+          action(Icons.undo, 'Undo', ws.undo),
+          action(Icons.redo, 'Redo', ws.redo),
+          action(Icons.save, 'Save', () => showSaveProject(context, ws)),
+          action(
+            Icons.folder_open,
+            'Open saved',
+            () => showOpenProject(context, ws),
+          ),
+          FilledButton(
             onPressed: ws.running ? ws.stop : ws.run,
-            child: Text(ws.running ? 'Stop' : 'Start')),
-        const SizedBox(width: 12),
-      ]),
+            child: Text(ws.running ? 'Stop' : 'Start'),
+          ),
+          const SizedBox(width: 12),
+        ],
+      ),
       body: LayoutBuilder(
-        builder: (_, box) => Row(children: [
-          const Palette(),
-          Expanded(
-            child: Flex(
-              direction: box.maxWidth > 800 ? Axis.horizontal : Axis.vertical,
-              children: const [
-                Expanded(child: EditorPanel()),
-                Expanded(child: OutputPanel()),
+        builder:
+            (_, box) => Row(
+              children: [
+                const Palette(),
+                Expanded(
+                  child: Flex(
+                    direction:
+                        box.maxWidth > 800 ? Axis.horizontal : Axis.vertical,
+                    children: const [
+                      Expanded(child: EditorPanel()),
+                      Expanded(child: OutputPanel()),
+                    ],
+                  ),
+                ),
               ],
             ),
-          ),
-        ]),
       ),
     );
   }

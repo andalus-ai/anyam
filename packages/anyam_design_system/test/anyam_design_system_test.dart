@@ -5,11 +5,15 @@ import 'package:anyam_design_system/anyam_design_system.dart';
 void main() {
   group('ShapeRegistry', () {
     test('registers all built-in shape families', () {
-      expect(shapeRegistry.all.map((shape) => shape.id).toSet(),
-          {'hat', 'stack', 'cavity', 'reporter', 'boolean'});
+      expect(shapeRegistry.all.map((shape) => shape.id).toSet(), {
+        'hat',
+        'stack',
+        'cavity',
+        'reporter',
+        'boolean',
+      });
       expect(shapeRegistry['stack'].kind, BlockShapeKind.statement);
-      expect(shapeRegistry['cavity'].kind,
-          BlockShapeKind.statementContainer);
+      expect(shapeRegistry['cavity'].kind, BlockShapeKind.statementContainer);
       expect(shapeRegistry['reporter'].kind, BlockShapeKind.reporter);
       expect(shapeRegistry['boolean'].kind, BlockShapeKind.boolean);
     });
@@ -17,11 +21,13 @@ void main() {
     test('rejects empty and duplicate shape IDs', () {
       final registry = ShapeRegistry();
       expect(
-        () => registry.register(BlockShape(
-          id: ' ',
-          kind: BlockShapeKind.statement,
-          buildPath: (_) => Path(),
-        )),
+        () => registry.register(
+          BlockShape(
+            id: ' ',
+            kind: BlockShapeKind.statement,
+            buildPath: (_) => Path(),
+          ),
+        ),
         throwsArgumentError,
       );
       final shape = BlockShape(
@@ -34,12 +40,16 @@ void main() {
     });
 
     test('unknown shape IDs fail with a useful message', () {
-      expect(() => shapeRegistry['missing'],
-          throwsA(isA<StateError>().having(
+      expect(
+        () => shapeRegistry['missing'],
+        throwsA(
+          isA<StateError>().having(
             (error) => error.message,
             'message',
             contains('Unknown block shape: missing'),
-          )));
+          ),
+        ),
+      );
     });
 
     test('every built-in shape builds drawable geometry inside its bounds', () {
@@ -49,8 +59,11 @@ void main() {
         expect(bounds.width, lessThanOrEqualTo(size.width));
         expect(bounds.height, lessThanOrEqualTo(size.height));
         expect(bounds.top, greaterThanOrEqualTo(0));
-        expect(bounds.bottom, lessThanOrEqualTo(size.height),
-            reason: 'Shape ${shape.id} must not paint outside its layout.');
+        expect(
+          bounds.bottom,
+          lessThanOrEqualTo(size.height),
+          reason: 'Shape ${shape.id} must not paint outside its layout.',
+        );
       }
     });
 

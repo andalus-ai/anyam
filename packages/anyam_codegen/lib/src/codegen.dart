@@ -18,19 +18,24 @@ final targets = <String, Target>{
 /// Registry shared with the legacy mutable [targets] map.
 final targetRegistry = TargetRegistry(targets);
 
-String generate(Program program, String language,
-        [Map<String, Op> ops = const {}]) =>
-    generateMapped(program, language, ops).code;
+String generate(
+  Program program,
+  String language, [
+  Map<String, Op> ops = const {},
+]) => generateMapped(program, language, ops).code;
 
 /// Generated source plus, per block id, the line numbers (from 0) it starts.
 typedef MappedCode = ({String code, Map<String, Set<int>> lines});
 
-MappedCode generateMapped(Program program, String language,
-    [Map<String, Op> ops = const {}]) {
+MappedCode generateMapped(
+  Program program,
+  String language, [
+  Map<String, Op> ops = const {},
+]) {
   if (language == 'IR') {
     return (
       code: const JsonEncoder.withIndent('  ').convert(program.toJson()),
-      lines: const {}
+      lines: const {},
     );
   }
   final target = targetRegistry.resolve(language);
@@ -50,75 +55,86 @@ MappedCode generateMapped(Program program, String language,
     }
     return Template(template, htmlEscapeValues: false).renderString(data);
   }
+
   String indent(String code) =>
       code.split('\n').map((l) => '${target.indent}$l').join('\n');
   String value(Expr e) => switch (e) {
-        NumLit(:final value) => '$value',
-        VarRef(:final name) => 'v_$name',
-        Binary(:final left, :final op, :final right) =>
-          '(${value(left)} $op ${value(right)})',
-      };
+    NumLit(:final value) => '$value',
+    VarRef(:final name) => 'v_$name',
+    Binary(:final left, :final op, :final right) =>
+      '(${value(left)} $op ${value(right)})',
+  };
 
   late final String Function(List<Stmt>, int) block;
   String statement(Stmt s, int depth) {
-        switch (s) {
-          case Move():
-            return fill('move', {'n': value(s.steps), 'blockId': s.blockId});
-          case Turn():
-            return fill('turn', {'n': value(s.degrees), 'blockId': s.blockId});
-          case Assign():
-            vars.add(s.name);
-            return fill(s.add ? 'add' : 'set',
-                {'name': s.name, 'n': value(s.value), 'blockId': s.blockId});
-          case If():
-            String branch(List<Stmt> list) {
-              var code = block(list, depth + 1);
-              if (code.isEmpty) code = target.emptyBody;
-              return indent(code);
-            }
-            final c = s.condition;
-            var out = fill('if', {
-              'c': '${value(c.left)} ${c.op} ${value(c.right)}',
-              'body': branch(s.then),
-              'blockId': s.blockId
-            });
-            if (s.orElse.isNotEmpty) {
-              out += '\n${fill('else', {'body': branch(s.orElse)})}';
-            }
-            return out;
-          case Custom():
-            final template = ops[s.op]?.templates[language] ??
-                (throw CodegenException(
-                  CodegenDiagnostic(
-                    code: 'unsupported_operation',
-                    message: '"${s.op}" cannot export to $language.',
-                    blockId: s.blockId,
-                  ),
-                ));
-            final code = Template(template, htmlEscapeValues: false).renderString(
-                {for (final e in s.args.entries) e.key: value(e.value)});
-            return target.templates.containsKey('visit')
-                ? '${fill('visit', {'blockId': s.blockId})}\n$code'
-                : code;
-          case Repeat():
-            var inner = block(s.body, depth + 1);
-            if (inner.isEmpty) inner = target.emptyBody;
-            return fill('repeat',
-                {'d': depth, 'n': value(s.count), 'body': indent(inner), 'blockId': s.blockId});
+    switch (s) {
+      case Move():
+        return fill('move', {'n': value(s.steps), 'blockId': s.blockId});
+      case Turn():
+        return fill('turn', {'n': value(s.degrees), 'blockId': s.blockId});
+      case Assign():
+        vars.add(s.name);
+        return fill(s.add ? 'add' : 'set', {
+          'name': s.name,
+          'n': value(s.value),
+          'blockId': s.blockId,
+        });
+      case If():
+        String branch(List<Stmt> list) {
+          var code = block(list, depth + 1);
+          if (code.isEmpty) code = target.emptyBody;
+          return indent(code);
         }
-      }
-  block = (body, depth) => body
-      .map((s) => '\u0001${s.blockId}\u0002${statement(s, depth)}')
-      .join('\n');
+        final c = s.condition;
+        var out = fill('if', {
+          'c': '${value(c.left)} ${c.op} ${value(c.right)}',
+          'body': branch(s.then),
+          'blockId': s.blockId,
+        });
+        if (s.orElse.isNotEmpty) {
+          out += '\n${fill('else', {'body': branch(s.orElse)})}';
+        }
+        return out;
+      case Custom():
+        final template =
+            ops[s.op]?.templates[language] ??
+            (throw CodegenException(
+              CodegenDiagnostic(
+                code: 'unsupported_operation',
+                message: '"${s.op}" cannot export to $language.',
+                blockId: s.blockId,
+              ),
+            ));
+        final code = Template(
+          template,
+          htmlEscapeValues: false,
+        ).renderString({for (final e in s.args.entries) e.key: value(e.value)});
+        return target.templates.containsKey('visit')
+            ? '${fill('visit', {'blockId': s.blockId})}\n$code'
+            : code;
+      case Repeat():
+        var inner = block(s.body, depth + 1);
+        if (inner.isEmpty) inner = target.emptyBody;
+        return fill('repeat', {
+          'd': depth,
+          'n': value(s.count),
+          'body': indent(inner),
+          'blockId': s.blockId,
+        });
+    }
+  }
+
+  block =
+      (body, depth) => body
+          .map((s) => '\u0001${s.blockId}\u0002${statement(s, depth)}')
+          .join('\n');
 
   var body = block(program.body, 0);
   final events = <String, List<Stmt>>{};
   for (final h in program.handlers) {
     events.putIfAbsent(h.event, () => []).addAll(h.body);
   }
-  final bodies = {
-    for (final e in events.entries) e.key: block(e.value, 0)
-  };
+  final bodies = {for (final e in events.entries) e.key: block(e.value, 0)};
   for (final e in bodies.entries) {
     var code = e.value.isEmpty ? target.emptyBody : e.value;
     if (language == 'Python' && vars.isNotEmpty) {
@@ -139,7 +155,6 @@ MappedCode generateMapped(Program program, String language,
   return (code: marked.join('\n').replaceAll(mark, ''), lines: lines);
 }
 
-
 /// Checks the complete program before rendering so unsupported constructs are
 /// reported together rather than failing at the first missing template.
 List<CodegenDiagnostic> validateTargetFeatures(
@@ -154,11 +169,14 @@ List<CodegenDiagnostic> validateTargetFeatures(
 
   void requireFeature(CodegenFeature feature, String blockId) {
     if (!supported.contains(feature)) {
-      diagnostics.add(CodegenDiagnostic(
-        code: 'unsupported_feature',
-        message: 'Target "$language" does not support the "${feature.name}" feature.',
-        blockId: blockId,
-      ));
+      diagnostics.add(
+        CodegenDiagnostic(
+          code: 'unsupported_feature',
+          message:
+              'Target "$language" does not support the "${feature.name}" feature.',
+          blockId: blockId,
+        ),
+      );
     }
   }
 
@@ -204,11 +222,13 @@ List<CodegenDiagnostic> validateTargetFeatures(
             checkExpr(expr, blockId);
           }
           if (ops[op]?.templates[language] == null) {
-            diagnostics.add(CodegenDiagnostic(
-              code: 'unsupported_operation',
-              message: '"$op" cannot export to $language.',
-              blockId: blockId,
-            ));
+            diagnostics.add(
+              CodegenDiagnostic(
+                code: 'unsupported_operation',
+                message: '"$op" cannot export to $language.',
+                blockId: blockId,
+              ),
+            );
           }
       }
     }

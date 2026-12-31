@@ -11,14 +11,16 @@ class _Extension implements AnyamExtension {
 
   @override
   void register(BlockRegistry registry) {
-    registry.register(BlockDef(
-      blockType,
-      blockType,
-      'stack',
-      0,
-      const {},
-      (block, scope) => Move(block.id, NumLit(1)),
-    ));
+    registry.register(
+      BlockDef(
+        blockType,
+        blockType,
+        'stack',
+        0,
+        const {},
+        (block, scope) => Move(block.id, NumLit(1)),
+      ),
+    );
     if (operationName != null) {
       registry.registerOperation(
         operationName!,
@@ -34,14 +36,16 @@ class _FailingExtension implements AnyamExtension {
 
   @override
   void register(BlockRegistry registry) {
-    registry.register(BlockDef(
-      'fresh',
-      'Fresh',
-      'stack',
-      0,
-      const {},
-      (block, scope) => Move(block.id, NumLit(1)),
-    ));
+    registry.register(
+      BlockDef(
+        'fresh',
+        'Fresh',
+        'stack',
+        0,
+        const {},
+        (block, scope) => Move(block.id, NumLit(1)),
+      ),
+    );
     registry.registerOperation(
       'already-used',
       Op((_, __) {}, const {'Python': 'pass'}),
@@ -62,10 +66,7 @@ void main() {
     });
 
     test('rejects malformed extension IDs', () {
-      expect(
-        () => buildRegistry([_Extension('Motion')]),
-        throwsArgumentError,
-      );
+      expect(() => buildRegistry([_Extension('Motion')]), throwsArgumentError);
       expect(
         () => buildRegistry([_Extension('org.example.')]),
         throwsArgumentError,
@@ -95,19 +96,27 @@ void main() {
     test('rejects duplicate operation names instead of replacing them', () {
       expect(
         () => buildRegistry([
-          _Extension('org.example.first', blockType: 'first', operationName: 'pulse'),
-          _Extension('org.example.second', blockType: 'second', operationName: 'pulse'),
+          _Extension(
+            'org.example.first',
+            blockType: 'first',
+            operationName: 'pulse',
+          ),
+          _Extension(
+            'org.example.second',
+            blockType: 'second',
+            operationName: 'pulse',
+          ),
         ]),
         throwsStateError,
       );
     });
 
     test('does not commit any contribution when registration fails', () {
-      final registry = BlockRegistry()
-        ..registerOperation(
-          'already-used',
-          Op((_, __) {}, const {'Python': 'pass'}),
-        );
+      final registry =
+          BlockRegistry()..registerOperation(
+            'already-used',
+            Op((_, __) {}, const {'Python': 'pass'}),
+          );
 
       expect(
         () => registry.registerExtension(_FailingExtension()),
@@ -120,9 +129,7 @@ void main() {
 
     test('rejects duplicate operation writes within one extension', () {
       expect(
-        () => buildRegistry([
-          _DuplicateOperationExtension(),
-        ]),
+        () => buildRegistry([_DuplicateOperationExtension()]),
         throwsStateError,
       );
     });

@@ -5,8 +5,9 @@ import 'package:anyam_core/anyam_core.dart';
 import 'package:anyam_editor/anyam_editor.dart';
 
 void main() {
-  testWidgets('shows an insertion line and accepts an allowed dragged item',
-      (tester) async {
+  testWidgets('shows an insertion line and accepts an allowed dragged item', (
+    tester,
+  ) async {
     int? accepted;
     await tester.pumpWidget(
       MaterialApp(
@@ -31,11 +32,15 @@ void main() {
     final gesture = await tester.startGesture(
       tester.getCenter(find.text('drag me')),
     );
-    await gesture.moveTo(tester.getCenter(find.byKey(const ValueKey('target'))));
+    await gesture.moveTo(
+      tester.getCenter(find.byKey(const ValueKey('target'))),
+    );
     await tester.pump();
 
-    expect(find.byKey(const ValueKey('block-drop-indicator-active')),
-        findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('block-drop-indicator-active')),
+      findsOneWidget,
+    );
 
     await gesture.up();
     await tester.pumpAndSettle();
@@ -68,27 +73,34 @@ void main() {
     final gesture = await tester.startGesture(
       tester.getCenter(find.text('drag me')),
     );
-    await gesture.moveTo(tester.getCenter(find.byKey(const ValueKey('target'))));
+    await gesture.moveTo(
+      tester.getCenter(find.byKey(const ValueKey('target'))),
+    );
     await tester.pump();
     await gesture.up();
     await tester.pumpAndSettle();
 
     expect(accepted, isFalse);
-    expect(find.byKey(const ValueKey('block-drop-indicator-active')),
-        findsNothing);
+    expect(
+      find.byKey(const ValueKey('block-drop-indicator-active')),
+      findsNothing,
+    );
   });
 
-  testWidgets('drops a statement at the exact selected list position',
-      (tester) async {
-    final registry = BlockRegistry()
-      ..register(BlockDef(
-        'step',
-        'step',
-        'stack',
-        0xFF336699,
-        const {},
-        (_, __) => Object(),
-      ));
+  testWidgets('drops a statement at the exact selected list position', (
+    tester,
+  ) async {
+    final registry =
+        BlockRegistry()..register(
+          BlockDef(
+            'step',
+            'step',
+            'stack',
+            0xFF336699,
+            const {},
+            (_, __) => Object(),
+          ),
+        );
     final ws = Workspace(registry);
     final first = Block('first', 'step', const {});
     final second = Block('second', 'step', const {});
@@ -121,18 +133,20 @@ void main() {
     );
     await gesture.moveTo(tester.getCenter(target));
     await tester.pump();
-    expect(find.byKey(const ValueKey('block-drop-indicator-active')),
-        findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('block-drop-indicator-active')),
+      findsOneWidget,
+    );
 
     await gesture.up();
     await tester.pumpAndSettle();
 
-    expect(ws.blocks.map((block) => block.id),
-        ['first', 'inserted', 'second']);
+    expect(ws.blocks.map((block) => block.id), ['first', 'inserted', 'second']);
   });
 
-  testWidgets('keeps the insertion target size stable while hovering',
-      (tester) async {
+  testWidgets('keeps the insertion target size stable while hovering', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       MaterialApp(
         home: Column(

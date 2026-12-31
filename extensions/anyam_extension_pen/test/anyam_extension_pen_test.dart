@@ -21,8 +21,10 @@ void main() {
   (_Turtle, AnyamMachine) run(List<Block> blocks) {
     final turtle = _Turtle();
     final machine = AnyamMachine(
-        BytecodeCompiler().compile(registry.compile(blocks).body), turtle,
-        ops: registry.ops);
+      BytecodeCompiler().compile(registry.compile(blocks).body),
+      turtle,
+      ops: registry.ops,
+    );
     expect(machine.run(), MachineStatus.completed);
     return (turtle, machine);
   }

@@ -35,10 +35,7 @@ void main() {
   });
 
   group('BlockLayoutGeometry', () {
-    const geometry = BlockLayoutGeometry(
-      size: Size(180, 140),
-      hasCavity: true,
-    );
+    const geometry = BlockLayoutGeometry(size: Size(180, 140), hasCavity: true);
 
     test('derives header and cavity regions from shared metrics', () {
       expect(geometry.headerRect, const Rect.fromLTWH(0, 0, 180, 48));

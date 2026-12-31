@@ -16,82 +16,89 @@ class BlockView extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final ws = ref.watch(workspace);
     final def = ws.registry[block.type];
-    final header = Row(mainAxisSize: MainAxisSize.min, children: [
-      const SizedBox(width: 12),
-      BlockIcon(blockType: block.type, size: 18),
-      const SizedBox(width: 6),
-      for (final part in def.label.split(' '))
-        if (part.startsWith('{'))
-          _input(ws, def, part.substring(1, part.length - 1))
-        else
-          Text('$part ', style: _white),
-      if (def.kind == 'statement')
-        IconButton(
-          tooltip: 'Delete block',
-          icon: const Icon(Icons.close, size: 16, color: Colors.white),
-          onPressed: () => ws.remove(block.id),
-        ),
-    ]);
+    final header = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const SizedBox(width: 12),
+        BlockIcon(blockType: block.type, size: 18),
+        const SizedBox(width: 6),
+        for (final part in def.label.split(' '))
+          if (part.startsWith('{'))
+            _input(ws, def, part.substring(1, part.length - 1))
+          else
+            Text('$part ', style: _white),
+        if (def.kind == 'statement')
+          IconButton(
+            tooltip: 'Delete block',
+            icon: const Icon(Icons.close, size: 16, color: Colors.white),
+            onPressed: () => ws.remove(block.id),
+          ),
+      ],
+    );
 
-    final body = def.slots.isEmpty
-        ? null
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              for (final slot in def.slots)
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (slot != def.slots.first)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                        child: Text(slot, style: _white),
+    final body =
+        def.slots.isEmpty
+            ? null
+            : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final slot in def.slots)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (slot != def.slots.first)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
+                          child: Text(slot, style: _white),
+                        ),
+                      BlockList(
+                        block.slots[slot]!,
+                        parent: block.id,
+                        slot: slot,
                       ),
-                    BlockList(
-                      block.slots[slot]!,
-                      parent: block.id,
-                      slot: slot,
-                    ),
-                  ],
-                ),
-            ],
-          );
+                    ],
+                  ),
+              ],
+            );
 
-    final view = def.kind == 'statement'
-        ? BlockSurface(
-            shape: def.shape,
-            color: def.color,
-            active: ws.active == block.id,
-            header: header,
-            child: body,
-          )
-        : CustomPaint(
-            painter: BlockPainter(def.shape, def.color, false),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: header,
-            ),
-          );
+    final view =
+        def.kind == 'statement'
+            ? BlockSurface(
+              shape: def.shape,
+              color: def.color,
+              active: ws.active == block.id,
+              header: header,
+              child: body,
+            )
+            : CustomPaint(
+              painter: BlockPainter(def.shape, def.color, false),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: header,
+              ),
+            );
 
-    final preview = def.kind == 'statement'
-        ? BlockSurface(
-            shape: def.shape,
-            color: def.color,
-            active: true,
-            header: header,
-            child: def.slots.isEmpty
-                ? null
-                : const SizedBox(width: 112, height: 24),
-          )
-        : CustomPaint(
-            painter: BlockPainter(def.shape, def.color, true),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14),
-              child: header,
-            ),
-          );
+    final preview =
+        def.kind == 'statement'
+            ? BlockSurface(
+              shape: def.shape,
+              color: def.color,
+              active: true,
+              header: header,
+              child:
+                  def.slots.isEmpty
+                      ? null
+                      : const SizedBox(width: 112, height: 24),
+            )
+            : CustomPaint(
+              painter: BlockPainter(def.shape, def.color, true),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 14),
+                child: header,
+              ),
+            );
 
     return BlockPathHitTest(
       shape: def.shape,
@@ -131,23 +138,25 @@ class BlockView extends ConsumerWidget {
         reverseDuration: const Duration(milliseconds: 120),
         switchInCurve: Curves.easeOutBack,
         switchOutCurve: Curves.easeIn,
-        transitionBuilder: (child, animation) => FadeTransition(
-          opacity: animation,
-          child: ScaleTransition(
-            scale: Tween<double>(begin: 0.94, end: 1).animate(animation),
-            child: child,
-          ),
-        ),
+        transitionBuilder:
+            (child, animation) => FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.94, end: 1).animate(animation),
+                child: child,
+              ),
+            ),
         child: KeyedSubtree(
           key: ValueKey(plugged?.id ?? 'empty-${block.id}-$name'),
-          child: plugged != null
-              ? BlockView(plugged, key: ValueKey(plugged.id))
-              : connector.kind == ConnectorKind.reporter
+          child:
+              plugged != null
+                  ? BlockView(plugged, key: ValueKey(plugged.id))
+                  : connector.kind == ConnectorKind.reporter
                   ? field
                   : CustomPaint(
-                      painter: BlockPainter('boolean', 0xFF6E2A3C, false),
-                      child: const SizedBox(width: 70, height: 28),
-                    ),
+                    painter: BlockPainter('boolean', 0xFF6E2A3C, false),
+                    child: const SizedBox(width: 70, height: 28),
+                  ),
         ),
       ),
     );

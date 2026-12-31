@@ -4,11 +4,12 @@ import 'package:path/path.dart' as p;
 
 import 'flutter_app_template.dart';
 
-typedef FlutterCommandRunner = Future<ProcessResult> Function(
-  String executable,
-  List<String> arguments, {
-  String? workingDirectory,
-});
+typedef FlutterCommandRunner =
+    Future<ProcessResult> Function(
+      String executable,
+      List<String> arguments, {
+      String? workingDirectory,
+    });
 
 class FlutterProjectOptions {
   const FlutterProjectOptions({
@@ -49,12 +50,19 @@ class FlutterProjectGenerator {
   final FlutterCommandRunner _commandRunner;
 
   static const _supportedPlatforms = {
-    'android', 'ios', 'web', 'linux', 'macos', 'windows',
+    'android',
+    'ios',
+    'web',
+    'linux',
+    'macos',
+    'windows',
   };
 
   Future<FlutterProjectResult> generate(FlutterProjectOptions options) async {
     _validateOptions(options);
-    final destination = Directory(p.normalize(p.absolute(options.destination.path)));
+    final destination = Directory(
+      p.normalize(p.absolute(options.destination.path)),
+    );
     if (await destination.exists()) {
       throw FileSystemException(
         'Refusing to overwrite an existing project directory.',
@@ -64,7 +72,9 @@ class FlutterProjectGenerator {
 
     final parent = destination.parent;
     await parent.create(recursive: true);
-    final staging = await parent.createTemp('.${p.basename(destination.path)}.anyam-');
+    final staging = await parent.createTemp(
+      '.${p.basename(destination.path)}.anyam-',
+    );
     final commands = <String>[];
     var generatedFiles = 0;
 
@@ -83,11 +93,13 @@ class FlutterProjectGenerator {
         commands: commands,
       );
 
-      final rendered = FlutterAppTemplate(templateRoot: templateRoot)
-          .generate(options.app);
+      final rendered = FlutterAppTemplate(
+        templateRoot: templateRoot,
+      ).generate(options.app);
       for (final entry in rendered.entries) {
         final relative = p.normalize(entry.key);
-        if (p.isAbsolute(relative) || p.split(relative).any((part) => part == '..')) {
+        if (p.isAbsolute(relative) ||
+            p.split(relative).any((part) => part == '..')) {
           throw StateError('Generated path escaped the project directory.');
         }
         final output = File(p.join(staging.path, relative));
@@ -96,17 +108,33 @@ class FlutterProjectGenerator {
         generatedFiles++;
       }
 
-      await _run('dart', ['format', '.'],
-          workingDirectory: staging.path, commands: commands);
-      await _run('flutter', ['pub', 'get'],
-          workingDirectory: staging.path, commands: commands);
+      await _run(
+        'dart',
+        ['format', '.'],
+        workingDirectory: staging.path,
+        commands: commands,
+      );
+      await _run(
+        'flutter',
+        ['pub', 'get'],
+        workingDirectory: staging.path,
+        commands: commands,
+      );
       if (options.runAnalyze) {
-        await _run('flutter', ['analyze'],
-            workingDirectory: staging.path, commands: commands);
+        await _run(
+          'flutter',
+          ['analyze'],
+          workingDirectory: staging.path,
+          commands: commands,
+        );
       }
       if (options.runTests) {
-        await _run('flutter', ['test'],
-            workingDirectory: staging.path, commands: commands);
+        await _run(
+          'flutter',
+          ['test'],
+          workingDirectory: staging.path,
+          commands: commands,
+        );
       }
 
       if (await destination.exists()) {
@@ -133,13 +161,20 @@ class FlutterProjectGenerator {
       throw ArgumentError.value(name, 'name', 'Invalid Dart package name.');
     }
     if (options.platforms.isEmpty) {
-      throw ArgumentError.value(options.platforms, 'platforms',
-          'Select at least one platform.');
+      throw ArgumentError.value(
+        options.platforms,
+        'platforms',
+        'Select at least one platform.',
+      );
     }
-    final unsupported = options.platforms.difference(_supportedPlatforms).toList()..sort();
+    final unsupported =
+        options.platforms.difference(_supportedPlatforms).toList()..sort();
     if (unsupported.isNotEmpty) {
-      throw ArgumentError.value(unsupported, 'platforms',
-          'Unsupported Flutter platforms: ${unsupported.join(', ')}.');
+      throw ArgumentError.value(
+        unsupported,
+        'platforms',
+        'Unsupported Flutter platforms: ${unsupported.join(', ')}.',
+      );
     }
   }
 
@@ -170,8 +205,7 @@ class FlutterProjectGenerator {
     String executable,
     List<String> arguments, {
     String? workingDirectory,
-  }) =>
-      Process.run(executable, arguments, workingDirectory: workingDirectory);
+  }) => Process.run(executable, arguments, workingDirectory: workingDirectory);
 }
 
 class FlutterGenerationException implements Exception {
@@ -189,9 +223,9 @@ class FlutterGenerationException implements Exception {
 
   @override
   String toString() => [
-        'Flutter project generation failed while running: $command',
-        'Exit code: $exitCode',
-        if (stdout.isNotEmpty) 'stdout:\n$stdout',
-        if (stderr.isNotEmpty) 'stderr:\n$stderr',
-      ].join('\n');
+    'Flutter project generation failed while running: $command',
+    'Exit code: $exitCode',
+    if (stdout.isNotEmpty) 'stdout:\n$stdout',
+    if (stderr.isNotEmpty) 'stderr:\n$stderr',
+  ].join('\n');
 }

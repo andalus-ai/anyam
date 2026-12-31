@@ -7,14 +7,19 @@ class LooksExtension implements AnyamExtension {
 
   @override
   void register(BlockRegistry r) {
-    r.registerOperation('say', Op((t, args) => t.say('${args['value']}'), const {
-      'Python': 'print({{value}})',
-      'JavaScript': 'console.log({{value}});',
-      'Dart': 'print({{value}});',
-      'Flutter': 'debugPrint(({{value}}).toString());',
-    }));
-    r.register(BlockDef('say', 'Say {value}', 'stack', 0xFF00796B,
-        {'value': '1'},
-        (b, s) => Custom(b.id, 'say', {'value': s.input(b, 'value')})));
+    r.registerOperation(
+      'say',
+      Op((t, args) => t.say('${args['value']}'), const {
+        'Python': 'print({{value}})',
+        'JavaScript': 'console.log({{value}});',
+        'Dart': 'print({{value}});',
+        'Flutter': 'debugPrint(({{value}}).toString());',
+      }),
+    );
+    r.register(
+      BlockDef('say', 'Say {value}', 'stack', 0xFF00796B, {
+        'value': '1',
+      }, (b, s) => Custom(b.id, 'say', {'value': s.input(b, 'value')})),
+    );
   }
 }

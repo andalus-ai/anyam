@@ -74,3 +74,15 @@ jobs:
             echo "::error::$p%0A$({ grep -E -A14 'EXCEPTION CAUGHT|\[E\]|Error:|^ *error' out.txt || tail -n 15 out.txt; } | head -n 30 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')"
           done
           test -z "$failed"
+
+  format:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: {channel: stable}
+      - name: check formatting
+        shell: bash
+        run: |
+          dart format --language-version=3.7 --output=none --set-exit-if-changed . > fmt.txt 2>&1 ||
+            { echo "::error::$(head -n 30 fmt.txt | awk '{printf "%s%%0A", $0}')"; exit 1; }

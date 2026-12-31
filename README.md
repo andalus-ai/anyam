@@ -18,3 +18,5 @@ Anyam is a visual programming environment built with Dart and Flutter. It combin
 - [Contributor/agent guide](AGENTS.md)
 
 The architecture and language specification documents distinguish current implementation from proposed contracts. Proposed items are design direction, not claims of existing functionality.
+
+Before committing, format with `dart format .` (CI checks this).

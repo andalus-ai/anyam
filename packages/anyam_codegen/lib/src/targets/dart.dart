@@ -1,6 +1,7 @@
 import '../target.dart';
 
-const dartTarget = Target({
+const dartTarget = Target(
+  {
     'move': 'turtle.move({{n}});',
     'turn': 'turtle.turn({{n}});',
     'set': 'v_{{name}} = {{n}};',
@@ -32,4 +33,16 @@ void main() {
 {{body}}
 }
 ''',
-  }, '  ', indentBody: true, supportedFeatures: {CodegenFeature.movement, CodegenFeature.variables, CodegenFeature.binaryExpressions, CodegenFeature.conditionals, CodegenFeature.repeat, CodegenFeature.eventHandlers, CodegenFeature.customOperations});
+  },
+  '  ',
+  indentBody: true,
+  supportedFeatures: {
+    CodegenFeature.movement,
+    CodegenFeature.variables,
+    CodegenFeature.binaryExpressions,
+    CodegenFeature.conditionals,
+    CodegenFeature.repeat,
+    CodegenFeature.eventHandlers,
+    CodegenFeature.customOperations,
+  },
+);

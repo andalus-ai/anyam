@@ -29,12 +29,21 @@ void main() {
       ]),
     );
     expect(files['pubspec.yaml'], contains('name: inventory_mobile'));
-    expect(files['pubspec.yaml'], contains('description: "A mobile inventory application."'));
+    expect(
+      files['pubspec.yaml'],
+      contains('description: "A mobile inventory application."'),
+    );
     expect(files['lib/main.dart'], contains('class InventoryMobileApp'));
     expect(files['lib/main.dart'], contains('Inventory Mobile'));
-    expect(files['test/widget_test.dart'], contains('inventory_mobile/main.dart'));
+    expect(
+      files['test/widget_test.dart'],
+      contains('inventory_mobile/main.dart'),
+    );
     expect(files['README.md'], contains('A mobile inventory application.'));
-    expect(files['README.md'], isNot(contains('"A mobile inventory application."')));
+    expect(
+      files['README.md'],
+      isNot(contains('"A mobile inventory application."')),
+    );
   });
 
   test('derives a readable display name from the package name', () {

@@ -21,15 +21,27 @@ void main() {
   (_Turtle, AnyamMachine) run(List<Block> blocks) {
     final turtle = _Turtle();
     final machine = AnyamMachine(
-        BytecodeCompiler().compile(registry.compile(blocks).body), turtle,
-        ops: registry.ops);
+      BytecodeCompiler().compile(registry.compile(blocks).body),
+      turtle,
+      ops: registry.ops,
+    );
     expect(machine.run(), MachineStatus.completed);
     return (turtle, machine);
   }
 
   test('a math block feeds a number input', () {
-    final sum = Block('m', 'math', const {'left': '2', 'op': '*', 'right': '8'});
-    final move = Block('a', 'move', const {'steps': '1'}, const {}, {'steps': sum});
+    final sum = Block('m', 'math', const {
+      'left': '2',
+      'op': '*',
+      'right': '8',
+    });
+    final move = Block(
+      'a',
+      'move',
+      const {'steps': '1'},
+      const {},
+      {'steps': sum},
+    );
     expect(run([move]).$1.log, ['move 16']);
   });
 }

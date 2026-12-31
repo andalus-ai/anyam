@@ -45,23 +45,24 @@ class ShapeRegistry {
   bool contains(String id) => _shapes.containsKey(id);
 }
 
-Path _reporter(Size size) => Path()
-  ..addRRect(RRect.fromRectAndRadius(
-    Offset.zero & size,
-    Radius.circular(size.height * BlockGeometry.reporterRadiusFactor),
-  ));
+Path _reporter(Size size) =>
+    Path()..addRRect(
+      RRect.fromRectAndRadius(
+        Offset.zero & size,
+        Radius.circular(size.height * BlockGeometry.reporterRadiusFactor),
+      ),
+    );
 
 Path _boolean(Size size) {
   const inset = BlockGeometry.booleanPointInset;
-  return Path()
-    ..addPolygon([
-      Offset(0, size.height / 2),
-      const Offset(inset, 0),
-      Offset(size.width - inset, 0),
-      Offset(size.width, size.height / 2),
-      Offset(size.width - inset, size.height),
-      Offset(inset, size.height),
-    ], true);
+  return Path()..addPolygon([
+    Offset(0, size.height / 2),
+    const Offset(inset, 0),
+    Offset(size.width - inset, 0),
+    Offset(size.width, size.height / 2),
+    Offset(size.width - inset, size.height),
+    Offset(inset, size.height),
+  ], true);
 }
 
 Path _statement(Size size) => _outline(size, cavity: false);
@@ -76,17 +77,18 @@ Path _outline(Size size, {required bool cavity}) {
   const connector = BlockGeometry.connectorWidth;
   const depth = BlockGeometry.connectorDepth;
   final cavityBottom = bodyBottom - BlockGeometry.cavityBottomPadding;
-  final path = Path()
-    ..moveTo(0, 0)
-    ..lineTo(connector - 2, 0)
-    ..lineTo(connector + 2, depth)
-    ..lineTo(connector + 16, depth)
-    ..lineTo(connector + 20, 0)
-    ..lineTo(m.topNotchStart, 0)
-    ..lineTo(m.topNotchOuter, m.notchDepth)
-    ..lineTo(m.topNotchInner, m.notchDepth)
-    ..lineTo(m.topNotchEnd, 0)
-    ..lineTo(width, 0);
+  final path =
+      Path()
+        ..moveTo(0, 0)
+        ..lineTo(connector - 2, 0)
+        ..lineTo(connector + 2, depth)
+        ..lineTo(connector + 16, depth)
+        ..lineTo(connector + 20, 0)
+        ..lineTo(m.topNotchStart, 0)
+        ..lineTo(m.topNotchOuter, m.notchDepth)
+        ..lineTo(m.topNotchInner, m.notchDepth)
+        ..lineTo(m.topNotchEnd, 0)
+        ..lineTo(width, 0);
 
   if (cavity) {
     path
@@ -112,22 +114,37 @@ Path _outline(Size size, {required bool cavity}) {
 
 /// A dome on a lowered top edge, so nothing paints outside the block.
 Path _hat(Size size) => Path.combine(
-    PathOperation.union,
-    Path.combine(PathOperation.difference, _container(size),
-        Path()..addRect(Rect.fromLTWH(0, 0, size.width, 8))),
-    Path()..addOval(const Rect.fromLTWH(0, 0, 80, 16)));
+  PathOperation.union,
+  Path.combine(
+    PathOperation.difference,
+    _container(size),
+    Path()..addRect(Rect.fromLTWH(0, 0, size.width, 8)),
+  ),
+  Path()..addOval(const Rect.fromLTWH(0, 0, 80, 16)),
+);
 
 final shapeRegistry = ShapeRegistry([
-  BlockShape(id: 'hat', kind: BlockShapeKind.statementContainer,
-      buildPath: _hat),
-  BlockShape(id: 'stack', kind: BlockShapeKind.statement,
-      buildPath: _statement),
-  BlockShape(id: 'cavity', kind: BlockShapeKind.statementContainer,
-      buildPath: _container),
-  BlockShape(id: 'reporter', kind: BlockShapeKind.reporter,
-      buildPath: _reporter),
-  BlockShape(id: 'boolean', kind: BlockShapeKind.boolean,
-      buildPath: _boolean),
+  BlockShape(
+    id: 'hat',
+    kind: BlockShapeKind.statementContainer,
+    buildPath: _hat,
+  ),
+  BlockShape(
+    id: 'stack',
+    kind: BlockShapeKind.statement,
+    buildPath: _statement,
+  ),
+  BlockShape(
+    id: 'cavity',
+    kind: BlockShapeKind.statementContainer,
+    buildPath: _container,
+  ),
+  BlockShape(
+    id: 'reporter',
+    kind: BlockShapeKind.reporter,
+    buildPath: _reporter,
+  ),
+  BlockShape(id: 'boolean', kind: BlockShapeKind.boolean, buildPath: _boolean),
 ]);
 
 final shapes = <String, Path Function(Size)>{
@@ -144,7 +161,8 @@ class BlockPainter extends CustomPainter {
 
   Path pathFor(Size size) => shapeRegistry[shape].buildPath(size);
 
-  bool containsPoint(Offset position, Size size) => pathFor(size).contains(position);
+  bool containsPoint(Offset position, Size size) =>
+      pathFor(size).contains(position);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -174,4 +192,3 @@ class BlockPainter extends CustomPainter {
       old.shape != shape ||
       old.color != color;
 }
-

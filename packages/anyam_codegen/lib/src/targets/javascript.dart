@@ -1,6 +1,7 @@
 import '../target.dart';
 
-const javascriptTarget = Target({
+const javascriptTarget = Target(
+  {
     'move': 'turtle.move({{n}});',
     'turn': 'turtle.turn({{n}});',
     'set': 'v_{{name}} = {{n}};',
@@ -24,4 +25,15 @@ const turtle = {
 {{decls}}
 {{body}}
 ''',
-  }, '  ', supportedFeatures: {CodegenFeature.movement, CodegenFeature.variables, CodegenFeature.binaryExpressions, CodegenFeature.conditionals, CodegenFeature.repeat, CodegenFeature.eventHandlers, CodegenFeature.customOperations});
+  },
+  '  ',
+  supportedFeatures: {
+    CodegenFeature.movement,
+    CodegenFeature.variables,
+    CodegenFeature.binaryExpressions,
+    CodegenFeature.conditionals,
+    CodegenFeature.repeat,
+    CodegenFeature.eventHandlers,
+    CodegenFeature.customOperations,
+  },
+);

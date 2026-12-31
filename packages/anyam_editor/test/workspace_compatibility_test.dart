@@ -12,15 +12,16 @@ import 'package:flutter_test/flutter_test.dart';
 
 // Saved projects must keep opening. Do not edit the fixtures to make this pass.
 void main() {
-  Workspace workspace() => Workspace(buildRegistry([
-        MotionExtension(),
-        ControlExtension(),
-        MathExtension(),
-        VariablesExtension(),
-        LooksExtension(),
-      ]));
-  String fixture(String name) =>
-      File('test/fixtures/$name').readAsStringSync();
+  Workspace workspace() => Workspace(
+    buildRegistry([
+      MotionExtension(),
+      ControlExtension(),
+      MathExtension(),
+      VariablesExtension(),
+      LooksExtension(),
+    ]),
+  );
+  String fixture(String name) => File('test/fixtures/$name').readAsStringSync();
 
   test('a version 2 project round-trips exactly', () {
     final raw = fixture('workspace_v2.json');
@@ -34,8 +35,11 @@ void main() {
     final ws = workspace()..open(fixture('workspace_v1.json'));
     expect(ws.error, isNull);
     final test = ws.blocks.last.slots['body']!.single;
-    expect(test.inputs['condition']!.values,
-        {'left': 'size', 'op': '>', 'right': '25'});
+    expect(test.inputs['condition']!.values, {
+      'left': 'size',
+      'op': '>',
+      'right': '25',
+    });
     expect(test.values.containsKey('left'), isFalse);
     expect(() => ws.registry.compile(ws.blocks), returnsNormally);
     expect((workspace()..open(ws.encode())).encode(), ws.encode());
