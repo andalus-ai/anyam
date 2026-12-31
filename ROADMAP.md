@@ -54,6 +54,9 @@ This roadmap is a sequencing proposal, not a release-date commitment. It favors 
 
 - [ ] Separate host capabilities from interpreter semantics.
 - [ ] Add cancellation and structured runtime errors.
+- [ ] Make step limits configurable.
+- [ ] Add execution events/source maps for stepping and highlighting.
+- [x] Define deterministic runtime operation contracts for extensions (versioned effect metadata; only deterministic pure operations are checkpoint-compatible).
 - [x] Make step limits configurable.
 - [x] Add execution events/source maps for stepping and highlighting.
 - [ ] Define deterministic runtime operation contracts for extensions.
@@ -61,15 +64,18 @@ This roadmap is a sequencing proposal, not a release-date commitment. It favors 
 - [x] Add Back/Forward navigation over recorded execution checkpoints.
 - [x] Continue execution from a historical checkpoint, truncating the abandoned future branch.
 - [x] Invalidate stale execution history when the edited program changes, including undo/redo.
-- [ ] Recompile edited programs and resume from explicitly compatible source checkpoints.
 - [x] Compile typed IR into deterministic flat bytecode with source block mappings.
 - [x] Add an explicit VM with program counter, variable store, and loop-frame stack.
 - [x] Support pause, resume, and single-instruction stepping at VM instruction boundaries.
 - [x] Add complete VM-state snapshots; require a host adapter before promising reversible external effects.
 - [x] Prove interpreter/VM parity for supported built-in statements and custom operations (representative nested control-flow and extension-effect coverage).
+- [x] Specify conservative source-aware checkpoint compatibility rules ([ADR 0002](docs/adr/0002-source-aware-checkpoint-compatibility.md)).
+- [x] Add semantic instruction fingerprints and pure compatibility analysis.
+- [x] Validate active control-flow/loop-frame mappings and proof-bound snapshot rebasing.
+- [x] Recompile edited programs and preserve/resume only the contiguous history prefix proven compatible with source edits; retain full invalidation as the fallback.
 - [x] Deprecate the legacy Interpreter API and document migration to AnyamMachine.
 
-**Exit criteria:** programs can pause and resume without replaying prior instructions; one step executes at most one instruction; snapshots restore VM control-flow state; host effects are only advertised as reversible when the host supports restoration.
+**Exit criteria:** programs can pause and resume without replaying prior instructions; one step executes at most one instruction; snapshots restore VM control-flow state; edited programs reuse checkpoints only when bytecode, control context, data dependencies, and host effects are proven compatible.
 
 ## Phase 5 — Code generation
 
@@ -83,8 +89,8 @@ This roadmap is a sequencing proposal, not a release-date commitment. It favors 
 
 ## Phase 6 — Extension ecosystem
 
-- [x] Define stable extension IDs and atomic registration with collision checks.
-- [ ] Define extension versioning and compatibility policy.
+- [x] Define runtime-operation effect classes, determinism declarations, and semantic-version compatibility for checkpoint reuse.
+- [ ] Define package-level extension IDs, versioning, and compatibility policy.
 - [ ] Specify and validate an extension manifest.
 - [ ] Add dependency-cycle checks if compiled extensions gain declared dependencies.
 - [ ] Publish a small extension authoring SDK/example.

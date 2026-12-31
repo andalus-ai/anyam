@@ -490,6 +490,93 @@ void main() {
     },
   );
 
+  test('editing an unexecuted suffix preserves the safe history prefix', () async {
+    workspace.blocks = [
+      Block('move-east', 'move', const {'steps': '5'}),
+      Block('turn', 'turn', const {'degrees': '90'}),
+    ];
+
+    await workspace.run();
+    expect(workspace.historyLength, greaterThanOrEqualTo(3));
+
+    workspace.edit('turn', 'degrees', '180');
+
+    expect(workspace.historyLength, 2);
+    expect(workspace.historyPosition, 2);
+    expect(workspace.pos.dx, closeTo(5, 0.000001));
+    expect(workspace.heading, 0);
+    expect(workspace.canContinueFromHistory, isTrue);
+
+    await workspace.continueFromHistory();
+
+    expect(workspace.heading, 180);
+    expect(workspace.pos.dx, closeTo(5, 0.000001));
+    expect(workspace.runtimeTrace.map((event) => event.blockId), [
+      'move-east',
+      'turn',
+    ]);
+  });
+
+  test('appending after a completed program rebases its final checkpoint', () async {
+    workspace.blocks = [
+      Block('move-east', 'move', const {'steps': '5'}),
+    ];
+    await workspace.run();
+    expect(workspace.canContinueFromHistory, isFalse);
+
+    workspace.blocks = [
+      ...workspace.blocks,
+      Block('turn-later', 'turn', const {'degrees': '90'}),
+    ];
+
+    expect(workspace.historyLength, greaterThan(1));
+    expect(workspace.pos.dx, closeTo(5, 0.000001));
+    expect(workspace.heading, 0);
+    expect(workspace.canContinueFromHistory, isTrue);
+
+    await workspace.continueFromHistory();
+
+    expect(workspace.heading, 90);
+    expect(workspace.pos.dx, closeTo(5, 0.000001));
+    expect(workspace.runtimeTrace.last.blockId, 'turn-later');
+  });
+
+  test('editing an active loop body falls back to full invalidation', () async {
+    workspace.blocks = [
+      Block('repeat', 'repeat', const {'count': '2'}, {
+        'body': [
+          Block('inside', 'move', const {'steps': '1'}),
+        ],
+      }),
+    ];
+    await workspace.run();
+    workspace.selectTraceEvent(0); // checkpoint immediately inside the loop
+    expect(workspace.executionFrames.first.kind, 'loop');
+
+    workspace.edit('inside', 'steps', '2');
+
+    expect(workspace.historyLength, 0);
+    expect(workspace.runtimeSnapshot, isNull);
+    expect(workspace.pos, Offset.zero);
+  });
+
+  test('renaming source IDs preserves history and refreshes trace IDs', () async {
+    workspace.blocks = [
+      Block('old-move-id', 'move', const {'steps': '5'}),
+    ];
+    await workspace.run();
+    final oldHistoryLength = workspace.historyLength;
+
+    workspace.blocks = [
+      Block('new-move-id', 'move', const {'steps': '5'}),
+    ];
+
+    expect(workspace.historyLength, oldHistoryLength);
+    expect(workspace.pos.dx, closeTo(5, 0.000001));
+    expect(workspace.runtimeTrace.single.blockId, 'new-move-id');
+    expect(workspace.runtimeSnapshot?.trace.single.blockId, 'new-move-id');
+  });
+
   test('undo and redo edits also invalidate execution history', () async {
     workspace.blocks = [
       Block('move-east', 'move', const {'steps': '5'}),

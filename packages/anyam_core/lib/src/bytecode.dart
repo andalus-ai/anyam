@@ -502,10 +502,10 @@ class AnyamMachine {
   AnyamMachine(
     this.program,
     this.turtle, {
-    this.ops = const {},
+    Map<String, Op> ops = const {},
     this.maxSteps = 5000,
     this.onTrace,
-  });
+  }) : ops = Map.unmodifiable(ops);
 
   final BytecodeProgram program;
   final Turtle turtle;
