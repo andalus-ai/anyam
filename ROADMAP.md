@@ -13,7 +13,7 @@ This roadmap is a sequencing proposal, not a release-date commitment. It favors 
 ## Phase 0 — Baseline and quality gates
 
 - [x] Document package responsibilities and dependency rules.
-- [ ] Establish a repeatable workspace-wide format, analyze, and test workflow.
+- [x] Establish a repeatable workspace-wide format, analyze, and test workflow.
 - [ ] Add focused tests for registry construction, block serialization, lowering, interpreter behavior, and code generation.
 - [x] Record current serialized examples as compatibility fixtures.
 
