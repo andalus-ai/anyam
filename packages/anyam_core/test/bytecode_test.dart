@@ -256,14 +256,20 @@ void main() {
 
   group('AnyamMachine', () {
     test('captures an immutable operation registration per machine', () {
-      final original = Op((_, __) {}, const {},
-          semanticVersion: '1.0.0',
-          effect: OpEffect.pure,
-          deterministic: true);
-      final replacement = Op((_, __) {}, const {},
-          semanticVersion: '2.0.0',
-          effect: OpEffect.pure,
-          deterministic: true);
+      final original = Op(
+        (_, __) {},
+        const {},
+        semanticVersion: '1.0.0',
+        effect: OpEffect.pure,
+        deterministic: true,
+      );
+      final replacement = Op(
+        (_, __) {},
+        const {},
+        semanticVersion: '2.0.0',
+        effect: OpEffect.pure,
+        deterministic: true,
+      );
       final operations = <String, Op>{'example.op': original};
       final machine = AnyamMachine(
         BytecodeCompiler().compile([]),

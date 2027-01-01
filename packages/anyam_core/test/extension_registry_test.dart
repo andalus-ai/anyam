@@ -143,17 +143,20 @@ void main() {
       expect(operation.checkpointCompatible, isFalse);
     });
 
-    test('explicit pure deterministic versioned operations are checkpoint-safe', () {
-      final operation = Op(
-        (_, __) {},
-        const {'Python': 'pulse()'},
-        semanticVersion: '1.2.0',
-        effect: OpEffect.pure,
-        deterministic: true,
-      );
+    test(
+      'explicit pure deterministic versioned operations are checkpoint-safe',
+      () {
+        final operation = Op(
+          (_, __) {},
+          const {'Python': 'pulse()'},
+          semanticVersion: '1.2.0',
+          effect: OpEffect.pure,
+          deterministic: true,
+        );
 
-      expect(operation.checkpointCompatible, isTrue);
-    });
+        expect(operation.checkpointCompatible, isTrue);
+      },
+    );
   });
 }
 

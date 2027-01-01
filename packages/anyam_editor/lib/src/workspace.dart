@@ -141,14 +141,16 @@ class Workspace extends ChangeNotifier implements Turtle {
         snapshot: checkpoint.machine,
       );
       if (rebased == null) break;
-      compatibleHistory.add(_WorkspaceCheckpoint(
-        machine: rebased,
-        position: checkpoint.position,
-        heading: checkpoint.heading,
-        lines: checkpoint.lines,
-        said: checkpoint.said,
-        state: checkpoint.state,
-      ));
+      compatibleHistory.add(
+        _WorkspaceCheckpoint(
+          machine: rebased,
+          position: checkpoint.position,
+          heading: checkpoint.heading,
+          lines: checkpoint.lines,
+          said: checkpoint.said,
+          state: checkpoint.state,
+        ),
+      );
     }
 
     // A single initial checkpoint carries no useful execution progress. Keep
@@ -156,7 +158,8 @@ class Workspace extends ChangeNotifier implements Turtle {
     // executed prefix, rather than retaining a misleading empty timeline.
     if (compatibleHistory.length < 2) return false;
 
-    final cursor = _historyCursor.clamp(0, compatibleHistory.length - 1).toInt();
+    final cursor =
+        _historyCursor.clamp(0, compatibleHistory.length - 1).toInt();
     final selected = compatibleHistory[cursor];
     final machine = AnyamMachine(newBytecode, this, ops: registry.ops)
       ..restore(selected.machine);
@@ -1086,9 +1089,10 @@ class Workspace extends ChangeNotifier implements Turtle {
     solved =
         checkpoint.machine.status == MachineStatus.completed &&
         (challenge?.matches(drawn) ?? false);
-    _selectedTraceIndex = checkpoint.machine.trace.isEmpty
-        ? null
-        : checkpoint.machine.trace.length - 1;
+    _selectedTraceIndex =
+        checkpoint.machine.trace.isEmpty
+            ? null
+            : checkpoint.machine.trace.length - 1;
   }
 
   void _restoreCheckpoint(int index) {

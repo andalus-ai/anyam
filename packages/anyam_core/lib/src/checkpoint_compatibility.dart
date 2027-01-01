@@ -9,18 +9,18 @@ import 'bytecode.dart';
 /// loop boundary are rejected conservatively.
 extension BytecodeInstructionSemantics on BytecodeInstruction {
   String get semanticFingerprint => jsonEncode({
-        'op': op.name,
-        'expression': expression?.toJson(),
-        'condition': condition?.toJson(),
-        'name': name,
-        'add': add,
-        'arguments': {
-          for (final key in (arguments.keys.toList()..sort()))
-            key: arguments[key]!.toJson(),
-        },
-        'jumpTarget': jumpTarget,
-        'loopStart': loopStart,
-      });
+    'op': op.name,
+    'expression': expression?.toJson(),
+    'condition': condition?.toJson(),
+    'name': name,
+    'add': add,
+    'arguments': {
+      for (final key in (arguments.keys.toList()..sort()))
+        key: arguments[key]!.toJson(),
+    },
+    'jumpTarget': jumpTarget,
+    'loopStart': loopStart,
+  });
 }
 
 /// Stable reasons explaining why a checkpoint cannot be reused.
@@ -85,16 +85,15 @@ class CheckpointCompatibilityAnalyzer {
   }) {
     CheckpointCompatibility incompatible(
       CheckpointCompatibilityReason reason,
-    ) =>
-        CheckpointCompatibility._(
-          isCompatible: false,
-          reason: reason,
-          programCounter: null,
-          loopStartMapping: const {},
-          _oldProgramSignature: oldProgram.signature,
-          _newProgramSignature: newProgram.signature,
-          _snapshot: snapshot,
-        );
+    ) => CheckpointCompatibility._(
+      isCompatible: false,
+      reason: reason,
+      programCounter: null,
+      loopStartMapping: const {},
+      _oldProgramSignature: oldProgram.signature,
+      _newProgramSignature: newProgram.signature,
+      _snapshot: snapshot,
+    );
 
     bool customOperationCompatible(BytecodeInstruction instruction) {
       final name = instruction.name;
@@ -182,7 +181,9 @@ class CheckpointCompatibilityAnalyzer {
       if (event.pc < 0 ||
           event.pc >= oldProgram.instructions.length ||
           event.pc >= newProgram.instructions.length) {
-        return incompatible(CheckpointCompatibilityReason.invalidProgramCounter);
+        return incompatible(
+          CheckpointCompatibilityReason.invalidProgramCounter,
+        );
       }
       final oldInstruction = oldProgram.instructions[event.pc];
       final newInstruction = newProgram.instructions[event.pc];
@@ -298,12 +299,14 @@ class CheckpointCompatibilityAnalyzer {
       }
       final instruction = newProgram.instructions[event.pc];
       if (instruction.op != event.op) return null;
-      rebasedTrace.add(MachineTraceEvent(
-        step: event.step,
-        pc: event.pc,
-        blockId: instruction.blockId,
-        op: instruction.op,
-      ));
+      rebasedTrace.add(
+        MachineTraceEvent(
+          step: event.step,
+          pc: event.pc,
+          blockId: instruction.blockId,
+          op: instruction.op,
+        ),
+      );
     }
 
     MachineDiagnostic? rebasedDiagnostic;
@@ -333,12 +336,14 @@ class CheckpointCompatibilityAnalyzer {
           mappedStart >= newProgram.instructions.length) {
         return null;
       }
-      rebasedFrames.add(LoopFrame(
-        loopStart: mappedStart,
-        remaining: frame.remaining,
-        total: frame.total,
-        blockId: newProgram.instructions[mappedStart].blockId,
-      ));
+      rebasedFrames.add(
+        LoopFrame(
+          loopStart: mappedStart,
+          remaining: frame.remaining,
+          total: frame.total,
+          blockId: newProgram.instructions[mappedStart].blockId,
+        ),
+      );
     }
 
     return MachineSnapshot(
@@ -346,10 +351,11 @@ class CheckpointCompatibilityAnalyzer {
       programCounter: proof.programCounter!,
       variables: snapshot.variables,
       loopFrames: rebasedFrames,
-      status: snapshot.status == MachineStatus.completed &&
-              proof.programCounter! < newProgram.instructions.length
-          ? MachineStatus.paused
-          : snapshot.status,
+      status:
+          snapshot.status == MachineStatus.completed &&
+                  proof.programCounter! < newProgram.instructions.length
+              ? MachineStatus.paused
+              : snapshot.status,
       stepsExecuted: snapshot.stepsExecuted,
       trace: rebasedTrace,
       diagnostic: rebasedDiagnostic,
